@@ -115,10 +115,13 @@ def parse_url_robust(url: str, default_scheme: str = "") -> ParsedURL:
 
     try:
         sp = urlsplit(split_target)
-    except Exception as exc:
+        port = sp.port
+    except ValueError as exc:
         raise InvalidURLError(f"Impossible de parser l'URL '{url}' : {exc}") from exc
 
     scheme = sp.scheme.lower() if sp.scheme else default_scheme.lower()
+    if scheme and scheme not in {"http", "https"}:
+        raise InvalidURLError(f"Schéma non pris en charge : '{scheme}'. Seuls HTTP et HTTPS sont acceptés.")
     netloc = sp.netloc or ""
     path = sp.path or ""
     query = sp.query or ""
@@ -126,8 +129,6 @@ def parse_url_robust(url: str, default_scheme: str = "") -> ParsedURL:
 
     # Extraction sécurisée de l'hôte et du port sans découpage de colon
     raw_hostname = sp.hostname or ""
-    port = sp.port
-
     # Extraction des identifiants (username / password)
     userinfo = ""
     if sp.username or sp.password:

@@ -34,7 +34,8 @@ Ce rapport présente l'évaluation comparative rigoureuse entre la référence h
 | **CatBoost** | $0.998228 \pm 0.000135$ | 4.74 s | 0.998090 | 0.997575 | 0.993400 | 0.996095 | $\mathbf{0.990719}$ | 77 / **184** | 0.56 | 0.993826 | 57 / 187 | 0.005227 | 0.004794 |
 
 ### Enseignements Clés :
-- **Supériorité Statistique de XGBoost & LightGBM :** Les deux modèles dépassent la Random Forest de référence sur l'AP en validation croisée ($0.99834$ vs $0.99806$), sur le PR-AUC Test ($0.99820$ vs $0.99792$) et sur le ROC-AUC Test ($0.99777$ vs $0.99739$).
+- **Écarts descriptifs :** les scores ponctuels de XGBoost et LightGBM sont légèrement supérieurs à la Random Forest sur ces partitions. Aucune comparaison appariée par hôte ni aucun test statistique de différence entre modèles n'a été calculé ; ces écarts ne démontrent donc pas une supériorité statistique.
+- Tous les résultats sont issus du même split interne de PhiUSIIL ; aucune validation indépendante ou temporelle n'est disponible ici, et ces écarts ne permettent pas de conclure à une généralisation en production.
 - **Réduction Drastique des Faux Positifs :** À seuil standard ($0.5$), XGBoost divise par deux les faux positifs (de 62 à **30**). Avec le seuil optimal sélectionné sur validation ($0.69$), XGBoost et LightGBM n'engendrent plus que **19 faux positifs** sur 27 052 sites légitimes (précision de **99.90%**).
 - **Rapidité d'Entraînement :** LightGBM et XGBoost s'entraînent 3 à 4 fois plus rapidement que Random Forest et CatBoost sur les 188 492 observations.
 
@@ -51,21 +52,22 @@ Les sous-groupes permettent d'auditer la résistance des modèles face au biais 
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **RandomForest Baseline** | G1 | 27 521 | 469 | 0.8426 | $[0.8074, 0.8736]$ | 0.9368 | 0.8381 | 62 / 86 |
 | | **G2 (Cas Critique)** | 27 252 | 200 | 0.5521 | $[0.4822, 0.6145]$ | 0.8517 | 0.6064 | 62 / 86 |
-| | G1_strict | 269 | 269 | 1.0000 | — | 1.0000 | 1.0000 | 0 / 0 |
+| | G1_strict | 269 | 269 | N/A (1 classe) | N/A | N/A (1 classe) | Descriptif uniquement | 0 / 0 |
 | **XGBoost** | G1 | 27 521 | 469 | 0.8499 | $[0.8142, 0.8798]$ | $\mathbf{0.9394}$ | $\mathbf{0.8633}$ | **30** / 90 |
 | | **G2 (Cas Critique)** | 27 252 | 200 | 0.5943 | $[0.5270, 0.6539]$ | $\mathbf{0.8578}$ | 0.6471 | **30** / 90 |
-| | G1_strict | 269 | 269 | 1.0000 | — | 1.0000 | 1.0000 | 0 / 0 |
+| | G1_strict | 269 | 269 | N/A (1 classe) | N/A | N/A (1 classe) | Descriptif uniquement | 0 / 0 |
 | **LightGBM** | G1 | 27 521 | 469 | $\mathbf{0.8504}$ | $[0.8144, 0.8804]$ | 0.9384 | 0.8620 | 34 / 88 |
 | | **G2 (Cas Critique)** | 27 252 | 200 | $\mathbf{0.5968}$ | $[0.5295, 0.6557]$ | 0.8556 | $\mathbf{0.6474}$ | 34 / 88 |
-| | G1_strict | 269 | 269 | 1.0000 | — | 1.0000 | 1.0000 | 0 / 0 |
+| | G1_strict | 269 | 269 | N/A (1 classe) | N/A | N/A (1 classe) | Descriptif uniquement | 0 / 0 |
 | **CatBoost** | G1 | 27 521 | 469 | 0.8363 | $[0.8009, 0.8671]$ | 0.9335 | 0.8207 | 77 / 89 |
 | | **G2 (Cas Critique)** | 27 252 | 200 | 0.5237 | $[0.4488, 0.5882]$ | 0.8440 | 0.5722 | 77 / 89 |
-| | G1_strict | 269 | 269 | 1.0000 | — | 1.0000 | 1.0000 | 0 / 0 |
+| | G1_strict | 269 | 269 | N/A (1 classe) | N/A | N/A (1 classe) | Descriptif uniquement | 0 / 0 |
 
 ### Analyse de Robustesse :
+- **Interprétabilité de G1_strict :** les 269 lignes de ce sous-groupe sont toutes positives (prévalence 100 %). L'AP/PR-AUC et la ROC-AUC ne sont pas interprétables faute de classe négative ; un rappel descriptif de 100 % et zéro faux positif ne démontrent pas la capacité à distinguer les classes. Ces résultats ne constituent pas une preuve de qualité.
 - **Gain Majeur sur G2 :** LightGBM et XGBoost font passer le PR-AUC de **0.5521 à ~0.596**, soit un gain net de **+4.4 points**. L'intervalle de confiance à 95% monte à $[0.53, 0.66]$.
 - **Faux Positifs sur G2 :** Sur ce sous-ensemble de sites légitimes, les faux positifs chutent de **62 à 30** pour XGBoost (-51.6%).
-- **G1_strict :** Les 269 attaques dotées d'un chemin ou d'une query sous `https://www.` sont détectées avec un score de perfection absolue ($100\%$ de rappel et $0$ faux positifs) par tous les modèles.
+- **G1_strict :** les métriques parfaites précédemment rapportées sont non interprétables comme performance discriminante, puisque le groupe ne contient aucun exemple négatif.
 
 ---
 
@@ -86,11 +88,15 @@ Le score de Brier mesure l'écart quadratique moyen entre les probabilités pré
 
 ---
 
-## 5. Benchmark Opérationnel de Latence et Empreinte Mémoire
+## 5. Benchmark indicatif du pipeline de modèle sur des features pré-calculées
 
 Mesures réalisées sur CPU (30 répétitions par batch, warm-up exclu) :
 
-| Modèle | 1 URL (Total / P50) | Batch 10 (par URL) | Batch 100 (par URL) | Batch 1000 (par URL) | Pic Mémoire (1000 URLs) |
+Les nombres ci-dessous proviennent du CSV historique et n'ont pas été recalculés : les
+artefacts avancés et le fichier de features source ne sont pas présents dans ce checkout.
+Le benchmark mis à jour exportera désormais les limites de mesure avec ses résultats.
+
+| Modèle | 1 ligne de features (Total / P50) | Batch 10 (par ligne) | Batch 100 (par ligne) | Batch 1000 (par ligne) | Allocations Python tracées (1000 lignes) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **RandomForest Baseline** | 43.4 ms | 4.54 ms | 0.45 ms | 0.054 ms (54.2 ms total) | 1 038 KB |
 | **XGBoost** | 6.69 ms | 0.65 ms | 0.068 ms | 0.009 ms (9.3 ms total) | 671 KB |
@@ -98,16 +104,20 @@ Mesures réalisées sur CPU (30 répétitions par batch, warm-up exclu) :
 | **CatBoost** | **4.08 ms** | **0.40 ms** | **0.040 ms** | **0.005 ms** (4.7 ms total) | 572 KB |
 
 ### Synthèse Opérationnelle :
-- **Inférence Unitaire :** CatBoost est le plus rapide avec seulement **4.08 ms** par prédiction unitaire, suivi de près par XGBoost (6.69 ms) et LightGBM (6.92 ms). Random Forest est 6 à 10 fois plus lent (43.4 ms).
-- **Inférence par Lots (Batch 1000) :** Tous les modèles de boosting traitent 1 000 URLs en moins de 10 millisecondes (soit moins de $10\ \mu\text{s}$ par URL).
-- **Consommation Mémoire :** LightGBM et CatBoost consomment presque **deux fois moins de mémoire vive** en pic que la Random Forest.
+- Les temps mesurent le pipeline scikit-learn sur des features URL déjà calculées, modèle chaud ; extraction de features depuis URL et chargement à froid exclus. Ils ne représentent donc pas la latence complète URL→prédiction ni une latence de production.
+- La mémoire est mesurée par `tracemalloc` et ne couvre que les allocations Python visibles ; les allocations natives des bibliothèques et la RSS du processus ne sont pas mesurées. Ne pas interpréter ces valeurs comme empreinte mémoire des modèles.
 
 ---
 
 ## 6. Synthèse Finale et Modèle Champion Recommandé
 
-### Champion Retenu : **XGBoost (ou LightGBM)**
+### Candidats exploratoires : **XGBoost et LightGBM**
 1. **Précision Exceptionnelle :** Divise les fausses alertes par 2 (de 62 à 30 à seuil standard, et jusqu'à 19 à seuil OOF optimal).
 2. **Robustesse Améliorée :** Amélioration substantielle du sous-groupe G2 ($PR\text{-}AUC: 0.594$ vs $0.552$).
-3. **Efficacité Opérationnelle :** Latence réduite d'un facteur 6 en production unitaire et entraînement 3× plus rapide.
-4. **Intégrité Totale :** 100% hors-ligne, zéro fuite de données, validé par 96 tests unitaires et d'intégration.
+3. **Efficacité Opérationnelle :** scores de benchmark indicatifs sur données déjà vectorisées ; une mesure complète URL→prédiction en environnement de déploiement reste à réaliser.
+4. Les écarts ne sont pas confirmés par comparaison appariée des modèles ; une décision de remplacement de la baseline exige ce test et une validation indépendante représentative.
+
+Lors d'une nouvelle exécution, `reports/advanced/run_metadata.json` enregistrera les versions
+logicielles, le checksum SHA-256 du CSV d'entrée, les paramètres et empreintes des splits par
+hôte, ainsi que les checksums des modèles/calibrateurs exportés. Ce manifeste n'est pas encore
+présent : il sera généré avec une nouvelle exécution sur les données et artefacts requis.

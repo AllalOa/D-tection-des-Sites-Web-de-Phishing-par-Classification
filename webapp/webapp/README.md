@@ -7,15 +7,29 @@ elle ne ré-entraîne rien.
 ## Lancement
 
 ```bash
-pip install -r webapp/requirements.txt
-python webapp/app.py                       # http://127.0.0.1:5000
+pip install -r webapp/webapp/requirements.txt
+python webapp/webapp/app.py                # http://127.0.0.1:5000
 # ou
-flask --app webapp/app run --debug
+flask --app webapp.webapp.app run --debug
 ```
 
 Variables d'environnement (optionnelles) : `PHISHGUARD_SECRET_KEY`, `PHISHGUARD_DEBUG=1`,
 `PHISHGUARD_HOST`, `PHISHGUARD_PORT`. Le mode debug est **désactivé par défaut**.
 Aucune ressource externe : Bootstrap, Chart.js et les polices sont dans `static/vendor/` (fonctionne hors ligne).
+
+L'import CSV accepte jusqu'à **500 lignes** et les requêtes HTTP jusqu'à **3 Mio**. Le serveur
+écoute sur `127.0.0.1` par défaut. Ne l'exposez pas directement sur Internet : une mise en
+production nécessite une architecture de déploiement, une authentification et des contrôles
+d'abus (par exemple limitation de débit) définis pour l'environnement cible.
+
+Les modèles versionnés ont été sérialisés avec **scikit-learn 1.8.0** ; cette version est
+verrouillée dans les fichiers de dépendances pour éviter de les charger sous une version
+incompatible.
+
+Les scores affichés mesurent les performances sur le split documenté de PhiUSIIL, pas une
+validation indépendante ou temporelle. Le biais de collecte déjà documenté (notamment le
+préfixe `https://www.` dans les URLs légitimes) limite la généralisation ; des données
+indépendantes et représentatives sont nécessaires avant tout usage opérationnel.
 
 ## Pages et API
 

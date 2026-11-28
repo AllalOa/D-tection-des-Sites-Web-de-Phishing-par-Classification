@@ -17,9 +17,11 @@ Définitions formelles :
 from __future__ import annotations
 
 import ipaddress
-import re
 from dataclasses import dataclass
-from typing import List, Optional, Set, Tuple
+from typing import Optional, Tuple
+from urllib.parse import urlsplit
+
+import tldextract
 
 
 @dataclass(frozen=True)
@@ -36,48 +38,13 @@ class DomainDecomposition:
     ip_version: Optional[int]
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Base de données intégrée des suffixes publics majeurs (100% hors-ligne)
-# ─────────────────────────────────────────────────────────────────────────────
-# Couvre les gTLDs génériques, les ccTLDs à deux lettres et les combinaisons
-# de second niveau les plus courantes (Royaume-Uni, Australie, Brésil, Japon, etc.)
-_MULTI_LEVEL_SUFFIXES: Set[str] = {
-    # Royaume-Uni (UK)
-    "co.uk", "org.uk", "gov.uk", "ac.uk", "me.uk", "net.uk", "ltd.uk", "plc.uk", "sch.uk",
-    # Australie (AU)
-    "com.au", "net.au", "org.au", "edu.au", "gov.au", "asn.au", "id.au",
-    # Nouvelle-Zélande (NZ)
-    "co.nz", "net.nz", "org.nz", "govt.nz", "ac.nz", "geek.nz", "gen.nz",
-    # Brésil (BR)
-    "com.br", "net.br", "org.br", "gov.br", "edu.br", "art.br", "dev.br", "app.br",
-    # Japon (JP)
-    "co.jp", "ne.jp", "or.jp", "go.jp", "ac.jp", "ed.jp", "ad.jp", "gr.jp",
-    # Afrique du Sud (ZA)
-    "co.za", "org.za", "net.za", "gov.za", "ac.za", "edu.za",
-    # Chine & Asie
-    "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
-    "com.hk", "net.hk", "org.hk", "gov.hk", "edu.hk",
-    "com.tw", "org.tw", "gov.tw", "net.tw", "edu.tw",
-    "com.sg", "net.sg", "org.sg", "gov.sg", "edu.sg",
-    "com.my", "net.my", "org.my", "gov.my", "edu.my",
-    # Inde (IN)
-    "co.in", "net.in", "org.in", "gen.in", "firm.in", "ind.in", "ac.in", "edu.in", "res.in", "gov.in",
-    # France (FR)
-    "asso.fr", "gouv.fr", "nom.fr", "prd.fr", "presse.fr", "tm.fr", "avocat.fr",
-    # Canada (CA)
-    "gc.ca", "qc.ca", "on.ca", "bc.ca", "ab.ca", "mb.ca", "sk.ca", "ns.ca", "nb.ca", "nl.ca", "pe.ca",
-    # Amérique Latine
-    "com.mx", "gob.mx", "edu.mx", "org.mx", "net.mx",
-    "com.ar", "gob.ar", "edu.ar", "org.ar", "net.ar",
-    "com.co", "gov.co", "edu.co", "org.co",
-    "com.cl", "gob.cl", "edu.cl",
-    # Turquie, Israël, etc.
-    "com.tr", "edu.tr", "gov.tr", "org.tr", "net.tr",
-    "co.il", "org.il", "gov.il", "ac.il", "net.il",
-    # Plateformes privées courantes
-    "github.io", "gitlab.io", "pages.dev", "web.app", "firebaseapp.com",
-    "herokuapp.com", "azurewebsites.net", "s3.amazonaws.com", "cloudfront.net",
-}
+# tldextract ships a versioned PSL snapshot. Disable remote list URLs and
+# caching so parsing remains deterministic and never performs network access.
+_PSL_EXTRACTOR = tldextract.TLDExtract(
+    suffix_list_urls=(),
+    cache_dir=None,
+    include_psl_private_domains=True,
+)
 
 
 def _is_ip(host: str) -> Tuple[bool, Optional[int]]:
@@ -107,20 +74,30 @@ def decompose_domain(hostname: str) -> DomainDecomposition:
     raw_host = str(hostname) if hostname is not None else ""
     cleaned = raw_host.strip().lower()
 
-    # Retirer les éventuels identifiants utilisateur et ports résiduels
+    # Strip user information, then recognize IP literals before handling ports.
     if "@" in cleaned:
         cleaned = cleaned.rsplit("@", 1)[-1]
-    if cleaned.startswith("[") and "]" in cleaned:
-        # IPv6 avec port éventuel : [2001:db8::1]:8080
-        end_bracket = cleaned.index("]")
-        cleaned = cleaned[1:end_bracket]
-    elif ":" in cleaned:
-        cleaned = cleaned.split(":", 1)[0]
 
     # Retirer le point final éventuel
     cleaned = cleaned.rstrip(".")
 
     is_ip_addr, ip_ver = _is_ip(cleaned)
+    if is_ip_addr:
+        cleaned = ipaddress.ip_address(cleaned.strip("[]")).compressed
+    if not is_ip_addr and cleaned.startswith("["):
+        try:
+            authority = urlsplit(f"//{cleaned}")
+            cleaned = authority.hostname or cleaned
+            is_ip_addr, ip_ver = _is_ip(cleaned)
+            if is_ip_addr:
+                cleaned = ipaddress.ip_address(cleaned).compressed
+        except ValueError:
+            pass
+    if not is_ip_addr and ":" in cleaned:
+        # A non-IP host can contain one colon only as an optional port separator.
+        cleaned = cleaned.split(":", 1)[0]
+        is_ip_addr, ip_ver = _is_ip(cleaned)
+
     if is_ip_addr:
         return DomainDecomposition(
             raw_host=raw_host,
@@ -134,10 +111,7 @@ def decompose_domain(hostname: str) -> DomainDecomposition:
             ip_version=ip_ver,
         )
 
-    labels = cleaned.split(".")
-    n_labels = len(labels)
-
-    if n_labels <= 1 or not cleaned:
+    if not cleaned:
         return DomainDecomposition(
             raw_host=raw_host,
             hostname=cleaned,
@@ -150,32 +124,21 @@ def decompose_domain(hostname: str) -> DomainDecomposition:
             ip_version=None,
         )
 
-    # 1. Recherche du suffixe public le plus long (multi-niveaux d'abord)
-    matched_suffix = ""
-    for k in (3, 2):
-        if n_labels >= k:
-            candidate = ".".join(labels[-k:])
-            if candidate in _MULTI_LEVEL_SUFFIXES:
-                matched_suffix = candidate
-                break
+    result = _PSL_EXTRACTOR(cleaned)
+    matched_suffix = result.suffix
+    registrable_domain = result.top_domain_under_public_suffix or cleaned
+    subdomain_str = result.subdomain
+    subdomain_labels = tuple(subdomain_str.split(".")) if subdomain_str else ()
 
-    # Si aucun multi-niveaux, le suffixe est le dernier label (ex: 'com', 'org', 'fr')
+    # PSL's prevailing wildcard rule treats an otherwise unknown final label
+    # as a public suffix; mirror that behavior when no suffix is returned.
     if not matched_suffix:
-        matched_suffix = labels[-1]
-
-    suffix_label_count = len(matched_suffix.split("."))
-
-    # 2. Le domaine enregistrable comprend le suffixe + le label immédiatement à sa gauche
-    if n_labels > suffix_label_count:
-        registrable_domain = ".".join(labels[-(suffix_label_count + 1):])
-        subdomain_labels = tuple(labels[:-(suffix_label_count + 1)])
-    else:
-        # Cas limite : hôte = suffixe seul (ex: 'co.uk')
-        registrable_domain = matched_suffix
-        subdomain_labels = ()
-
-    # Nettoyer 'www' des sous-domaines si présent
-    subdomain_str = ".".join(subdomain_labels)
+        labels = cleaned.split(".")
+        if len(labels) > 1:
+            matched_suffix = labels[-1]
+            registrable_domain = ".".join(labels[-2:])
+            subdomain_labels = tuple(labels[:-2])
+            subdomain_str = ".".join(subdomain_labels)
 
     return DomainDecomposition(
         raw_host=raw_host,

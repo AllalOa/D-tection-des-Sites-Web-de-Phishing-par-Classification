@@ -66,6 +66,8 @@ HIGH_PRECISION_THRESHOLD = 0.9352
 STANDARD_THRESHOLD = 0.5
 
 MAX_URL_LENGTH = 2048
+MAX_BATCH_ROWS = 500
+MAX_BATCH_UPLOAD_BYTES = 3 * 1024 * 1024
 
 DATASET_INFO = {
     "name": "PhiUSIIL Phishing URL Dataset (UCI id 967)",
@@ -521,9 +523,18 @@ def load_model_benchmarks(tables_dir: Path | None = None) -> list[dict]:
     ]
 
 
-def process_batch_inference_csv(df_in: pd.DataFrame, experiment: str = "C", max_rows: int = 500) -> dict:
+def process_batch_inference_csv(
+    df_in: pd.DataFrame, experiment: str = "C", max_rows: int = MAX_BATCH_ROWS
+) -> dict:
     """Traite un fichier CSV d'URLs pour le volet Inférence par lot."""
-    from src.predict import predict_url
+    if max_rows < 1:
+        raise ValueError("La limite de lignes doit être positive.")
+    if len(df_in) > max_rows:
+        raise ValueError(
+            f"Le fichier contient {len(df_in)} lignes ; le maximum autorisé est de {max_rows}."
+        )
+
+    from src.predict import InvalidURLError, predict_url
     
     # Détection automatique de la colonne contenant les URLs
     candidates = ["url", "URL", "link", "site", "webpage", "domain"]
@@ -560,13 +571,13 @@ def process_batch_inference_csv(df_in: pd.DataFrame, experiment: str = "C", max_
                 "is_phishing": is_phish,
                 "warnings": ", ".join(res.get("warnings", [])) or "Aucun",
             })
-        except Exception as e:
+        except InvalidURLError:
             records.append({
                 "url": url,
                 "verdict": "ERREUR",
                 "score": 0.0,
                 "is_phishing": False,
-                "warnings": f"Erreur de parsing : {e}",
+                "warnings": "URL invalide.",
             })
 
     total = len(records)
