@@ -103,7 +103,7 @@ class TLDGrouper(BaseEstimator, TransformerMixin):
         grouped = tld_series.where(
             tld_series.isin(self.top_tlds_), other=self.other_label
         )
-        return grouped.values.reshape(-1, 1)
+        return np.asarray(grouped).reshape(-1, 1)
 
     @staticmethod
     def _to_series(X) -> pd.Series:
