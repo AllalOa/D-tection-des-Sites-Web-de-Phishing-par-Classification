@@ -2,8 +2,8 @@
 app.py — Application web Flask (PhishGuard) pour PROJ-IASD01.
 
 Lancement (depuis la racine du projet) :
-    python webapp/app.py
-    flask --app webapp/app run --debug
+    python webapp/webapp/app.py
+    flask --app webapp.webapp.app run --debug
 
 Variables d'environnement (toutes optionnelles) :
     PHISHGUARD_SECRET_KEY   clé secrète Flask (sinon : clé aléatoire à chaque démarrage)
@@ -71,7 +71,7 @@ log = logging.getLogger("phishguard")
 # ── Flask app ──────────────────────────────────────────────────────────────────
 app = Flask(__name__, static_folder="static", template_folder="templates")
 app.config["SECRET_KEY"] = os.environ.get("PHISHGUARD_SECRET_KEY") or secrets.token_hex(32)
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024          # une requête de prédiction est minuscule
+app.config["MAX_CONTENT_LENGTH"] = svc.MAX_BATCH_UPLOAD_BYTES
 app.json.sort_keys = False
 
 EXP_ORDER = svc.EXP_ORDER
@@ -260,15 +260,25 @@ def benchmark():
             batch_error = "Veuillez sélectionner un fichier CSV valide."
         else:
             try:
-                # Lecture tolérante du CSV
-                content = file.read().decode("utf-8", errors="ignore")
+                content = file.read().decode("utf-8-sig")
                 df_upload = pd.read_csv(io.StringIO(content))
+            except UnicodeDecodeError:
+                batch_error = "Le fichier doit être encodé en UTF-8."
+            except (pd.errors.EmptyDataError, pd.errors.ParserError):
+                batch_error = "Le fichier CSV est vide ou mal formé."
+            else:
                 if df_upload.empty:
                     batch_error = "Le fichier CSV fourni est vide."
                 else:
-                    batch_results = svc.process_batch_inference_csv(df_upload, experiment="C", max_rows=500)
-            except Exception as e:
-                batch_error = f"Erreur lors du traitement du fichier CSV : {e}"
+                    try:
+                        batch_results = svc.process_batch_inference_csv(
+                            df_upload, experiment="C", max_rows=svc.MAX_BATCH_ROWS
+                        )
+                    except ValueError as exc:
+                        batch_error = str(exc)
+                    except Exception:
+                        log.exception("Échec du traitement du fichier CSV d'inférence.")
+                        batch_error = "Une erreur interne a empêché le traitement du fichier."
 
     return render_template(
         "benchmark.html",

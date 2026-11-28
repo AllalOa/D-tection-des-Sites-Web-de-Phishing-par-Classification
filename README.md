@@ -2,7 +2,7 @@
 
 Système complet de Machine Learning et Data Mining (méthodologie CRISP-DM) pour la détection en temps réel de sites web de phishing à partir du dataset **PhiUSIIL** (UCI id 967, ~235 795 lignes).
 
-**Environnement :** Python 3.11 / 3.13 / 3.14 | **scikit-learn :** 1.8.0 | **pandas :** 2.3.3 | **Flask :** 3.1.3
+**Dépendance du modèle :** scikit-learn 1.8.0 (version enregistrée dans les métadonnées). Le CSV fourni localement n'est pas authentifié par le projet.
 
 ---
 
@@ -12,14 +12,17 @@ Système complet de Machine Learning et Data Mining (méthodologie CRISP-DM) pou
 # 1. Cloner ou ouvrir le dossier du projet
 cd D-tection-des-Sites-Web-de-Phishing-par-Classification
 
-# 2. Créer et activer un environnement virtuel (optionnel mais recommandé)
+# 2. Créer et activer un environnement virtuel
 python -m venv venv
 source venv/bin/activate        # Linux / MacOS
 .\venv\Scripts\activate         # Windows
 
-# 3. Installer les dépendances certifiées
+# 3. Installer les dépendances du projet
 pip install -r requirements.txt
 ```
+
+Les dépendances des modèles de recherche avancés sont séparées dans
+`requirements-research.txt` ; elles ne sont nécessaires que pour relancer ces benchmarks.
 
 ---
 
@@ -35,9 +38,7 @@ Accéder ensuite à l'interface dans votre navigateur : **http://127.0.0.1:5000*
 
 ### Structure des 4 Volets dans l'Application :
 1. **Volet 1 · Contrôle Qualité (`/quality`) :**
-   - Audit des 235 795 observations, suppression des 425 doublons stricts (235 370 lignes nettes).
-   - Contrôle d'exhaustivité (0 valeur manquante sur 56 variables).
-   - Taxonomie des 4 familles de caractéristiques (18 URL_ONLY, 32 PAGE, 6 DERIVED, méta).
+   - Visualisation des contrôles d'intégrité et des résultats présents dans les artefacts.
 2. **Volet 2 · EDA Interactive (`/eda`) :**
    - Galerie analytique de **10 figures scientifiques haute résolution** (distributions univariées, corrélations de Spearman vs Pearson, boxplots de longueur, tailles d'effet Cramér, biais de protocole `https://www.`, etc.).
    - Filtres interactifs par catégorie.
@@ -52,40 +53,56 @@ Accéder ensuite à l'interface dans votre navigateur : **http://127.0.0.1:5000*
    - Comparaison complète : DummyClassifier (baseline naïve), DecisionTree depth=1, LogisticRegression, DecisionTree CART, RandomForest (Champion déployable), XGBoost, LightGBM, CatBoost.
    - **Moteur d'inférence par lot :** Téléversez un fichier CSV contenant une liste d'URLs pour obtenir la classification instantanée avec export des résultats au format CSV enrichi.
 5. **Inférence Temps Réel & Explicabilité SHAP (`/predict`) :**
-   - Test instantané d'une URL quelconque (hors ligne, < 2ms) avec extraction des 18 descripteurs lexicaux (IP, HTTPS, caractères spéciaux, longueur, ratios d'entropie).
+   - Test hors ligne d'une URL avec extraction des variables URL_ONLY ; aucune garantie de latence n'est revendiquée.
    - **Explicabilité Locale TreeSHAP (développée par @mohamedmakhloufi2004) :** Décomposition additive exacte $f(x) = \phi_0 + \sum \phi_i$, restitution des facteurs polarisants (phishing vs légitime), affichage du graphique Waterfall interactif et route API REST `/api/explain`.
 
 ---
 
 ## 3. Lancement des Tests Automatisés (Pytest)
 
-La suite de tests unitaires et d'intégration couvre l'intégrité des données, l'hermétisme des pipelines, l'anti-fuite de données et l'application web :
+La suite couvre notamment l'intégrité des données, les pipelines, l'anti-fuite, le parsing URL et
+l'application web. Certains tests dépendent du CSV brut ou d'artefacts avancés optionnels :
 
 ```bash
-# Exécution ciblée des tests de l'application web (60 tests passants)
-pytest -o pythonpath=. webapp/tests/test_webapp.py -v
-
-# Exécution ciblée du test anti-fuite de données (Data Leakage)
-pytest -o pythonpath=. tests/test_data_leakage.py -v
-
-# Exécution ciblée de l'extraction des descripteurs lexicaux d'URL
-pytest -o pythonpath=. tests/test_url_features.py -v
-
-# Exécution ciblée du moteur d'explicabilité TreeSHAP (16 tests passants)
-pytest -o pythonpath=. tests/test_explain.py -v
+python -m pytest -q
 ```
 
-> **Note sur le jeu de données brut (`data/raw/`) :**  
-> Le fichier brut `data/raw/PhiUSIIL_Phishing_URL_Dataset.csv` (~80 Mo, 235 795 lignes) est ignoré par Git (conforme aux bonnes pratiques MLOps). Les modèles sérialisés (`models/*.joblib`), les tables de métriques et les figures sont inclus pour permettre le déploiement direct. Pour régénérer les modèles à partir de zéro après téléchargement du CSV source :
-> ```bash
-> python -m src.build_features
-> python -m src.train --experiment C
-> python -m src.train --experiment D
-> ```
+## 4. Données et reproduction
 
----
+Le CSV brut n'est pas distribué avec le dépôt. Obtenez manuellement PhiUSIIL depuis la fiche
+UCI ML Repository, record 967, vérifiez ses conditions de réutilisation, puis placez-le dans
+`data/raw/` ou utilisez `--raw-csv`. Le projet ne télécharge ni n'authentifie le fichier
+fourni. Les données brutes et transformées sont ignorées par Git.
 
-## 4. Prédiction & Explicabilité SHAP en Ligne de Commande (CLI)
+Générer les caractéristiques URL et un manifeste local avec les checksums réellement observés :
+
+```bash
+python scripts/prepare_dataset.py
+# Chemins personnalisés :
+python scripts/prepare_dataset.py --raw-csv data/raw/PhiUSIIL.csv --features-csv data/processed/url_features_all.csv --manifest reports/dataset_manifest.json
+
+# Relancer l'expérience avancée (coûteux; dépendances séparées) :
+pip install -r requirements-research.txt
+python -m src.research.advanced_models.experiment_runner
+
+# Entraîner les expériences URL et hôte :
+python -m src.train --experiment C
+python -m src.train --experiment D
+```
+
+Le manifeste documente le fichier exact fourni et les features calculées ; il ne certifie pas
+la provenance du CSV. Une exécution avancée écrit aussi `reports/advanced/run_metadata.json`
+avec versions logicielles, paramètres, empreintes des splits et checksums des artefacts.
+Le runner compare les modèles de façon appariée par hôte (différence de Brier moyen), avec
+IC bootstrap à 95 %, test exact des signes et correction de Holm ; ces résultats restent
+internes au même split PhiUSIIL et ne mesurent pas la généralisation externe.
+
+Les métriques du tableau ci-dessous proviennent des CSV `reports/tables/test_metrics_*.csv`
+(RandomForest, seuil standard 0,5). Elles décrivent uniquement le split interne documenté de
+PhiUSIIL : aucune validation indépendante ou temporelle n'est disponible. Le biais de collecte
+du jeu limite toute conclusion sur sa généralisation en production.
+
+## 5. Prédiction & Explicabilité SHAP en Ligne de Commande (CLI)
 
 ```bash
 # Prédiction en mode texte
@@ -112,7 +129,7 @@ Le retour inclut la probabilité prédite, la valeur de base $\mathbb{E}[f(x)]$,
 
 ---
 
-## 5. Arborescence du Dépôt
+## 6. Arborescence du Dépôt
 
 ```
 PROJ-IASD01/
@@ -180,20 +197,46 @@ PROJ-IASD01/
 
 ---
 
-## 6. Synthèse des Expériences Scientifiques
+## 7. Résultats documentés (split interne PhiUSIIL)
 
 | Expérience | Features | Autonomie Réseau | F1-Score | PR-AUC | Modèle Retenu | Statut de Déploiement |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Exp. A** | 50 vars + TLD | Non (Requiert HTML) | 1.0000 | 1.0000 | RandomForest (100 arbres) | Référence théorique |
-| **Exp. B** | 44 vars + TLD | Non (Sans DERIVED) | 0.9999 | 1.0000 | RandomForest (200 arbres) | Analyse de sensibilité |
-| **Exp. B′** | 38 vars (sans TLD) | Non (Purified HTML) | 0.9994 | 0.9999 | RandomForest (max_depth=20) | Robustesse TLD |
-| **Exp. C** | **18 vars (URL_ONLY)** | **Oui (100% Hors-ligne)** | **0.9936** | **0.9979** | **RandomForest (100 arbres)** | **Champion Déployable** |
-| **Exp. D** | 8 vars (Host_ONLY) | Oui (Host uniquement) | 0.7408 | 0.8585 | RandomForest (haute précision) | Analyse de domaine |
+| **Exp. A** | 50 | Non (variables de page requises) | 1.0000 | 1.0000 | RandomForest (100 arbres) | Référence, non prédictible depuis URL seule |
+| **Exp. B** | 44 | Non (variables de page requises) | 0.9999 | 1.0000 | RandomForest (200 arbres) | Sensibilité |
+| **Exp. B′** | 38 | Non (variables de page requises) | 0.9994 | 1.0000 | RandomForest (200 arbres) | Sensibilité |
+| **Exp. C** | **18 URL_ONLY** | **Oui, hors ligne** | **0.9936** | **0.9979** | **RandomForest (200 arbres)** | Prédiction depuis URL |
+| **Exp. D** | 10 Host_ONLY | Oui, hôte uniquement | 0.7404 | 0.8585 | RandomForest (200 arbres) | Analyse de domaine |
+
+Les rapports détaillés et protocoles scientifiques sont dans `docs/` et `reports/`.
+Le README décrit l'utilisation du logiciel, pas les conclusions scientifiques. Les
+comparaisons entre modèles ne disposent pas encore d'une validation indépendante.
+L'absence de fichier `LICENSE` signifie qu'aucune licence de réutilisation n'est déclarée ;
+le choix revient aux détenteurs des droits.
 
 ---
 
-## 7. Rigueur Méthodologique & Protection Anti-Fuite
+## 8. Méthodologie et limites
 
 - **Hermétisme strict :** Toutes les transformations (standardisation `StandardScaler`, regroupement `TLDGrouper`, encodage `OneHotEncoder`, transformation `log1p`) sont isolées **à l'intérieur du pipeline scikit-learn** et ajustées exclusivement sur le partitionnement d'entraînement.
 - **Découpage par Hôte :** Aucun domaine ou nom d'hôte n'est partagé entre train et test (`GroupShuffleSplit` et `GroupKFold` par hôte), garantissant une évaluation exempte de mémorisation de domaine.
-- **Validation Statistique :** Rejet formel de la normalité via Shapiro-Wilk ($p < 0.001$), confirmant la nécessité de modélisations non linéaires et d'arbres de décision.
+- **Validation Statistique :** les tests rapportés portent sur ce corpus et ne prouvent pas la généralisation à d'autres sources ou périodes.
+
+## 9. Conteneur et exposition réseau
+
+Construire et exécuter le serveur WSGI générique (Gunicorn) :
+
+```bash
+docker build -t phishguard .
+docker run --rm -p 8000:8000 phishguard
+```
+
+Le port (`PHISHGUARD_PORT`), nombre de workers (`WEB_CONCURRENCY`) et délais
+(`GUNICORN_TIMEOUT`, `GUNICORN_GRACEFUL_TIMEOUT`) sont configurables. Les logs d'accès et
+d'erreur vont sur stdout/stderr ; `/health` est le healthcheck. Les imports CSV ont une
+limite applicative de taille et de nombre de lignes.
+
+Cette configuration ne met en place ni authentification ni rate limiting. Avant toute
+exposition publique, choisissez et configurez ces protections au niveau applicatif ou d'un
+reverse proxy/API gateway, puis définissez le secret, TLS, alerting et politique de mise à jour
+des images selon votre environnement. Cette image générique ne constitue pas une homologation
+production. Aucune licence n'est ajoutée automatiquement : elle reste à décider explicitement.

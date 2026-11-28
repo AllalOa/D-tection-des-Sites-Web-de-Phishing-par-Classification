@@ -1,10 +1,10 @@
-"""
-Benchmark module for inference latency and memory profiling.
-Measures cold load, warm-up, batch latency (1, 10, 100, 1000 URLs),
-percentiles (P50, P90, P95, P99), and memory peaks.
+"""Benchmark warm model-pipeline inference on precomputed URL features.
+
+The measurements exclude URL parsing, URL-feature extraction, cold model loading,
+native-library allocations, and process RSS.
 """
 
-from typing import Dict, Any, List
+from typing import Dict, Any
 import time
 import tracemalloc
 import numpy as np
@@ -16,9 +16,7 @@ def benchmark_model_inference(
     X_sample: pd.DataFrame,
     n_repetitions: int = 50,
 ) -> Dict[str, Any]:
-    """
-    Measures latency percentiles and memory usage on X_sample.
-    """
+    """Measure model-pipeline latency and Python allocations on precomputed features."""
     n_rows = len(X_sample)
 
     # 1. Warm-up (not timed)
@@ -40,7 +38,7 @@ def benchmark_model_inference(
         t1 = time.perf_counter()
         latencies.append((t1 - t0) * 1000.0)  # ms
 
-    current_mem, peak_mem = tracemalloc.get_traced_memory()
+    _, peak_mem = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
     latencies = np.array(latencies)
@@ -56,5 +54,7 @@ def benchmark_model_inference(
         "p99_total_ms": float(np.percentile(latencies, 99)),
         "mean_per_url_ms": float(np.mean(lat_per_url)),
         "p50_per_url_ms": float(np.percentile(lat_per_url, 50)),
-        "peak_memory_kb": float(peak_mem / 1024.0),
+        "peak_python_traced_memory_kb": float(peak_mem / 1024.0),
+        "latency_scope": "warm_model_precomputed_url_features",
+        "memory_scope": "Python allocations traced by tracemalloc; excludes native allocations and process RSS",
     }

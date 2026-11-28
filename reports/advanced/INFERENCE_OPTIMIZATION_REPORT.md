@@ -26,7 +26,8 @@ Les mesures de latence et de consommation mémoire ont été conduites de maniè
 * **Bibliothèques clés :** `scikit-learn` 1.7.2, `joblib` 1.5.2, `pandas` 2.3.3, `numpy` 2.3.3, `pytest` 9.2.0
 * **Modèle benchmarké :** `models/best_model_C.joblib` (RandomForest 200 arbres, profondeur maximale 20, taille sur disque : 32,28 Mo)
 * **URL de référence de test :** `https://www.southbankmosaics.com/path/login.php?user=test`
-* **Méthodologie de chronométrage :** Utilisation exclusive de `time.perf_counter()` en millisecondes (ms), calcul de la moyenne, écart-type, minimum et maximum sur séries d'itérations répétées.
+* **Méthodologie de chronométrage :** le rapport rapporte des temps obtenus avec `time.perf_counter()` sur des séries d'itérations, mais le script exact n'est pas conservé ; ces anciennes mesures ne sont pas auditables ni reproductibles à partir du dépôt.
+* **Limite de reproductibilité :** le script et la méthode ayant produit les anciennes valeurs RSS rapportées ci-dessous ne sont pas conservés dans le dépôt. Ces chiffres ne sont pas reproductibles à partir du benchmark actuel et ne doivent pas être considérés comme une mesure de référence.
 
 ---
 
@@ -54,9 +55,8 @@ Les mesures de latence et de consommation mémoire ont été conduites de maniè
    - L'extraction des 18 caractéristiques syntaxiques ne représente que **0.012 ms** (soit seulement 0.02 % du temps total). La totalité du temps restant est consacrée à la traversée des nœuds de l'arbre scikit-learn.
 
 3. **Considérations Mémoire :**  
-   - Empreinte résidente (RSS) du processus avant chargement du modèle : **214.45 Mo**.
-   - Empreinte résidente avec le pipeline C instancié en mémoire vive : **184.80 Mo** (stabilisation mémoire après collecte des déchets / garbage collection).
-   - Le coût résiduel en mémoire vive pour maintenir le Random Forest C en cache est de l'ordre de **45 Mo**, ce qui est parfaitement négligeable sur n'importe quel serveur ou conteneur de passerelle réseau.
+   - Les anciennes valeurs RSS (214.45 Mo avant et 184.80 Mo après chargement) sont rapportées sans script ni protocole d'acquisition reproductible ; elles ne permettent pas d'estimer le coût mémoire du modèle.
+   - Une empreinte RSS réelle doit être mesurée en processus isolé avec une méthode documentée avant toute conclusion de capacité de déploiement.
 
 ---
 
@@ -81,7 +81,7 @@ Les mesures de latence et de consommation mémoire ont été conduites de maniè
   - `bbc.co.uk` $\to$ suffix : `co.uk`, domaine : `bbc.co.uk`, sous-domaines : 0 (corrigé vs 1 dans l'implémentation naïve)
   - `example.com.au` $\to$ suffix : `com.au`, domaine : `example.com.au`, sous-domaines : 0
   - `subdomain.example.co.uk` $\to$ suffix : `co.uk`, domaine : `example.co.uk`, sous-domaines : 1 (`subdomain`)
-  - `api.v2.service.gov.uk` $\to$ suffix : `gov.uk`, domaine : `service.gov.uk`, sous-domaines : 2 (`api`, `v2`)
+  - Avec la section privée de la PSL activée, `api.v2.service.gov.uk` $\to$ suffix : `service.gov.uk`, domaine : `v2.service.gov.uk`, sous-domaine : 1 (`api`).
 
 ### 4.4. Gestionnaire de Modèles en Cache Mémoire (`src/research/model_manager.py`)
 * **Caractéristiques implémentées :**

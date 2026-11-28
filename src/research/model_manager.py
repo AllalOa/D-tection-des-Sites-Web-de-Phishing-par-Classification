@@ -21,8 +21,6 @@ import joblib
 import pandas as pd
 
 from src.config import (
-    BEST_MODEL_PATH,
-    MODEL_METADATA_PATH,
     MODELS_DIR,
     get_experiment_tag,
 )
@@ -69,18 +67,18 @@ class ModelManager:
             exp_tag = get_experiment_tag(experiment)
             model_path = self.models_dir / f"best_model_{exp_tag}.joblib"
             meta_path = self.models_dir / f"model_metadata_{exp_tag}.json"
-        elif BEST_MODEL_PATH.exists():
+        elif (self.models_dir / "best_model.joblib").exists():
             exp_tag = "default"
-            model_path = BEST_MODEL_PATH
-            meta_path = MODEL_METADATA_PATH
+            model_path = self.models_dir / "best_model.joblib"
+            meta_path = self.models_dir / "model_metadata.json"
         elif (self.models_dir / "best_model_C.joblib").exists():
             exp_tag = "C"
             model_path = self.models_dir / "best_model_C.joblib"
             meta_path = self.models_dir / "model_metadata_C.json"
         else:
             exp_tag = "default"
-            model_path = BEST_MODEL_PATH
-            meta_path = MODEL_METADATA_PATH
+            model_path = self.models_dir / "best_model.joblib"
+            meta_path = self.models_dir / "model_metadata.json"
 
         return exp_tag, model_path, meta_path
 
@@ -92,9 +90,15 @@ class ModelManager:
                 f"reçu : {type(metadata).__name__}"
             )
         feature_cols = metadata.get("feature_cols")
-        if not feature_cols or not isinstance(feature_cols, list):
+        if (
+            not isinstance(feature_cols, list)
+            or not feature_cols
+            or not all(isinstance(col, str) and col for col in feature_cols)
+            or len(set(feature_cols)) != len(feature_cols)
+        ):
             raise InvalidModelError(
-                f"Les métadonnées dans {meta_path} ne contiennent pas de liste 'feature_cols' valide."
+                f"Les métadonnées dans {meta_path} ne contiennent pas une liste 'feature_cols' "
+                "non vide, composée de noms uniques."
             )
         return metadata
 
@@ -106,6 +110,15 @@ class ModelManager:
                 "(méthode 'predict' manquante)."
             )
         return pipeline
+
+    def validate_loaded_model(
+        self, pipeline: Any, metadata: Any, model_path: Path, meta_path: Path
+    ) -> Tuple[Any, Dict[str, Any]]:
+        """Validate an already loaded model bundle (also useful for integration adapters)."""
+        return (
+            self._validate_pipeline(pipeline, Path(model_path)),
+            self._validate_metadata(metadata, Path(meta_path)),
+        )
 
     def load_model_and_metadata(
         self, experiment: Optional[str] = None, force_reload: bool = False
@@ -164,8 +177,9 @@ class ModelManager:
         self,
         features: Union[Dict[str, Any], pd.DataFrame],
         experiment: Optional[str] = None,
-        allow_missing: bool = True,
+        allow_missing: bool = False,
         fill_value: float = 0.0,
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> pd.DataFrame:
         """
         Valide et réordonne les caractéristiques selon le schéma exact du modèle.
@@ -176,9 +190,9 @@ class ModelManager:
             Caractéristiques extraites pour une ou plusieurs URLs.
         experiment : str, optional
             Expérience ciblée.
-        allow_missing : bool, default=True
-            Si True, complète les colonnes absentes par fill_value avec avertissement.
-            Si False, lève SchemaMismatchError en cas de colonnes manquantes.
+        allow_missing : bool, default=False
+            Si True, complète explicitement les colonnes absentes par fill_value.
+            Sinon, lève SchemaMismatchError en cas de colonnes manquantes.
         fill_value : float, default=0.0
             Valeur de remplacement pour les colonnes manquantes.
 
@@ -187,7 +201,10 @@ class ModelManager:
         pd.DataFrame
             DataFrame ordonné strictement selon feature_cols.
         """
-        _, metadata = self.load_model_and_metadata(experiment)
+        if metadata is None:
+            _, metadata = self.load_model_and_metadata(experiment)
+        else:
+            metadata = self._validate_metadata(metadata, Path("<provided metadata>"))
         expected_cols: List[str] = metadata["feature_cols"]
 
         if isinstance(features, dict):

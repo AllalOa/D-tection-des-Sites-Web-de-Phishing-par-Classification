@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q src scripts webapp
+      - name: Targeted tests and repository consistency
+        run: >-
+          python -m pytest -q
+          tests/test_reproducibility.py
+          tests/test_repository_consistency.py
+          tests/test_predict.py
+          tests/test_advanced_research.py
+          tests/test_data_leakage.py
+          tests/test_url_features.py
+          webapp/tests/test_webapp.py

@@ -6,6 +6,7 @@ et les CSV sont écrits dans un dossier temporaire. À placer dans tests/ :
     pytest tests/test_webapp.py -v
 """
 
+import io
 import re
 import sys
 from pathlib import Path
@@ -319,7 +320,6 @@ def test_panel_4_benchmark_route_and_batch_csv(client):
     assert "RandomForest" in resp_get.text
 
     # Test POST inférence par lot avec un mini CSV simulé
-    import io
     csv_data = io.BytesIO(b"url\nhttps://www.southbankmosaics.com\nhttp://paypal-security-update.com/login\n")
     resp_post = client.post(
         "/benchmark",
@@ -329,6 +329,56 @@ def test_panel_4_benchmark_route_and_batch_csv(client):
     assert resp_post.status_code == 200
     assert "Total Traité" in resp_post.text
     assert "2 URLs" in resp_post.text
+
+
+def test_batch_upload_accepts_payload_larger_than_legacy_limit(client, monkeypatch):
+    seen = {}
+
+    def process_batch(df, experiment="C", max_rows=500):
+        seen.update(rows=len(df), experiment=experiment, max_rows=max_rows)
+        return {
+            "url_column_used": "url", "total_processed": len(df), "n_phishing": 0,
+            "n_legit": len(df), "phishing_pct": 0.0, "records": [],
+        }
+
+    monkeypatch.setattr(svc, "process_batch_inference_csv", process_batch)
+    csv_data = "url\n" + "".join(f"https://example.com/{'x' * 1000}{i}\n" for i in range(25))
+    assert len(csv_data.encode("utf-8")) > 16 * 1024
+
+    response = client.post(
+        "/benchmark",
+        data={"csv_file": (io.BytesIO(csv_data.encode("utf-8")), "batch.csv")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 200
+    assert seen == {"rows": 25, "experiment": "C", "max_rows": svc.MAX_BATCH_ROWS}
+
+
+def test_batch_upload_rejects_request_over_configured_limit(client):
+    response = client.post(
+        "/benchmark",
+        data=b"x" * (webapp_module.app.config["MAX_CONTENT_LENGTH"] + 1),
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 413
+    assert "dépasse la limite" in response.get_data(as_text=True)
+
+
+def test_batch_upload_rejects_invalid_utf8(client):
+    response = client.post(
+        "/benchmark",
+        data={"csv_file": (io.BytesIO(b"url\nhttps://example.com/\xff"), "batch.csv")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    assert "encodé en UTF-8" in response.get_data(as_text=True)
+
+
+def test_batch_service_rejects_more_than_max_rows():
+    df = pd.DataFrame({"url": [f"https://example.com/{i}" for i in range(svc.MAX_BATCH_ROWS + 1)]})
+    with pytest.raises(ValueError, match="maximum autorisé"):
+        svc.process_batch_inference_csv(df, max_rows=svc.MAX_BATCH_ROWS)
 
 
 @pytest.fixture

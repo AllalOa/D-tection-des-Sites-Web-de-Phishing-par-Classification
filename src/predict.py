@@ -16,14 +16,11 @@ C'est le score brut du modèle (predict_proba[:,1] ou decision_function).
 """
 
 import json
-import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 from unittest.mock import MagicMock
 
 import numpy as np
-import pandas as pd
 import joblib
 
 from src.config import (
@@ -31,11 +28,12 @@ from src.config import (
     MODEL_METADATA_PATH,
     MODELS_DIR,
     MAX_URL_LENGTH,
-    URL_ONLY_FEATURES,
     get_experiment_tag,
 )
 from src.url_features import compute_url_features
-from src.research.model_manager import default_model_manager
+from src.research.model_manager import ModelManager, default_model_manager
+from src.research.url_parser import InvalidURLError as URLParserInvalidURLError
+from src.research.url_parser import validate_url
 
 
 class InvalidURLError(ValueError):
@@ -75,21 +73,16 @@ def _validate_url(url: str, experiment: str = None) -> None:
         )
 
     try:
-        parsed = urlparse(url)
-        if not parsed.netloc:
-            # Pour l'expérience D (Host Features uniquement), tolérer les entrées sans schéma
-            if experiment == "D":
-                from src.host_features import extract_host
-                extract_host(url)
-            else:
-                raise InvalidURLError(
-                    f"L'URL '{url}' ne contient pas d'hôte valide (netloc absent). "
-                    "Vérifiez le schéma (ex: 'https://')."
-                )
-    except InvalidURLError:
-        raise
-    except Exception as e:
-        raise InvalidURLError(f"Impossible de parser l'URL '{url}' : {e}")
+        validate_url(url, experiment=experiment, allow_schemeless=experiment == "D")
+    except URLParserInvalidURLError as exc:
+        raise InvalidURLError(str(exc)) from exc
+
+
+def _get_model_manager() -> ModelManager:
+    """Use a manager bound to the active model directory."""
+    if Path(MODELS_DIR) == default_model_manager.models_dir:
+        return default_model_manager
+    return ModelManager(models_dir=MODELS_DIR)
 
 
 def _load_model_and_metadata(experiment: str = None, force_reload: bool = False) -> tuple:
@@ -138,18 +131,15 @@ def _load_model_and_metadata(experiment: str = None, force_reload: bool = False)
             "Veuillez d'abord entraîner le modèle avec : python -m src.train"
         )
 
+    manager = _get_model_manager()
     is_mocked = isinstance(joblib.load, MagicMock) or isinstance(json.load, MagicMock)
-    if not is_mocked and not force_reload and default_model_manager.is_cached(experiment):
-        return default_model_manager.load_model_and_metadata(experiment)
+    if not is_mocked:
+        return manager.load_model_and_metadata(experiment, force_reload=force_reload)
 
     pipeline = joblib.load(model_path)
     with open(meta_path, "r", encoding="utf-8") as f:
         metadata = json.load(f)
-
-    if not is_mocked:
-        default_model_manager._cache[exp_tag] = (pipeline, metadata)
-
-    return pipeline, metadata
+    return manager.validate_loaded_model(pipeline, metadata, model_path, meta_path)
 
 
 def predict_url(url: str, experiment: str = None, threshold: str | float = "standard") -> dict:
@@ -216,12 +206,11 @@ def predict_url(url: str, experiment: str = None, threshold: str | float = "stan
     else:
         features = compute_url_features(url)
 
-    # Construire le DataFrame avec les colonnes dans l'ordre EXACT de l'entraînement
-    for col in feature_cols:
-        if col not in features:
-            features[col] = 0
-
-    df_input = pd.DataFrame([[features[col] for col in feature_cols]], columns=feature_cols)
+    # Missing model inputs are a schema error, never implicit zero-valued features.
+    manager = _get_model_manager()
+    df_input = manager.validate_features(
+        features, experiment=exp, metadata=metadata
+    )
 
     # ── 4. Prédiction et score brut ───────────────────────────────────
     predicted_class_default = int(pipeline.predict(df_input)[0])

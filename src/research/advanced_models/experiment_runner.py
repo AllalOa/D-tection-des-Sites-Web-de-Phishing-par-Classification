@@ -13,6 +13,7 @@ Unified Advanced Models Pipeline Runner:
 import sys
 import os
 import json
+import platform
 import time
 from pathlib import Path
 import numpy as np
@@ -41,6 +42,7 @@ from src.config import (
     TEST_SIZE,
     RANDOM_STATE,
     N_FOLDS,
+    ROOT_DIR,
     MODELS_DIR,
     REPORTS_DIR,
 )
@@ -49,12 +51,15 @@ from src.research.advanced_models.evaluator import (
     get_subgroup_masks,
     cluster_bootstrap_ci,
     evaluate_predictions,
+    paired_host_brier_comparison,
+    holm_adjust,
 )
 from src.research.advanced_models.calibrator import (
     AdvancedCalibrator,
     compute_brier_metrics,
 )
 from src.research.advanced_models.benchmark import benchmark_model_inference
+from src.research.advanced_models.provenance import package_version, sha256_file, sha256_values
 
 # Define 11 heavy-tailed count columns for log1p transform (historical Exp C pipeline)
 HEAVY_TAIL_COLS = [
@@ -88,6 +93,12 @@ def build_preprocessor() -> ColumnTransformer:
 def load_dataset_and_split():
     """Loads url_features_all.csv and creates strict GroupShuffleSplit by Host."""
     print(f"[pipeline] Loading dataset from: {URL_FEATURES_CSV}")
+    if not URL_FEATURES_CSV.is_file():
+        raise FileNotFoundError(
+            f"Fichier de caractéristiques absent : {URL_FEATURES_CSV}. "
+            "Fournissez d'abord le CSV brut PhiUSIIL puis exécutez "
+            "`python scripts/prepare_dataset.py`."
+        )
     df = pd.read_csv(URL_FEATURES_CSV)
     print(f"[pipeline] Raw shape: {df.shape}")
 
@@ -168,6 +179,67 @@ def get_model_specs():
 def run_experiment():
     """Executes the complete Phase 4 comparative experiment."""
     df_train, df_test = load_dataset_and_split()
+    dataset_provenance = {
+        "path": str(URL_FEATURES_CSV.relative_to(ROOT_DIR)),
+        "sha256": sha256_file(URL_FEATURES_CSV),
+    }
+    dataset_manifest_path = ROOT_DIR / "reports" / "dataset_manifest.json"
+    if dataset_manifest_path.is_file():
+        with dataset_manifest_path.open("r", encoding="utf-8") as file:
+            dataset_manifest = json.load(file)
+        if (
+            not isinstance(dataset_manifest, dict)
+            or not isinstance(dataset_manifest.get("features"), dict)
+            or dataset_manifest["features"].get("sha256") != dataset_provenance["sha256"]
+            or not isinstance(dataset_manifest.get("raw"), dict)
+            or not isinstance(dataset_manifest["raw"].get("sha256"), str)
+        ):
+            raise ValueError(
+                f"Le manifeste {dataset_manifest_path} ne correspond pas au CSV de features courant."
+            )
+        dataset_provenance["manifest_sha256"] = sha256_file(dataset_manifest_path)
+        dataset_provenance["raw_sha256"] = dataset_manifest["raw"]["sha256"]
+        dataset_provenance["manifest_status"] = "verified"
+    else:
+        dataset_provenance["manifest_status"] = (
+            "absent; processed feature file hash recorded, raw source provenance unavailable"
+        )
+    split_provenance = {
+        "method": "GroupShuffleSplit",
+        "group_column": GROUP_COL,
+        "random_state": RANDOM_STATE,
+        "test_size": TEST_SIZE,
+        "cv_method": "GroupKFold",
+        "cv_folds": N_FOLDS,
+        "cluster_bootstrap": {
+            "method": "host-resampled percentile bootstrap",
+            "resamples": 500,
+            "random_state": RANDOM_STATE,
+        },
+        "train_rows": len(df_train),
+        "test_rows": len(df_test),
+        "train_groups": int(df_train[GROUP_COL].nunique()),
+        "test_groups": int(df_test[GROUP_COL].nunique()),
+        "group_overlap": int(len(set(df_train[GROUP_COL]) & set(df_test[GROUP_COL]))),
+        "train_row_ids_sha256": sha256_values(df_train["row_id"]),
+        "test_row_ids_sha256": sha256_values(df_test["row_id"]),
+    }
+    software_versions = {
+        "python": platform.python_version(),
+        "scikit-learn": package_version("scikit-learn"),
+        "numpy": package_version("numpy"),
+        "pandas": package_version("pandas"),
+        "scipy": package_version("scipy"),
+        "joblib": package_version("joblib"),
+        "tldextract": package_version("tldextract"),
+        "xgboost": package_version("xgboost"),
+        "lightgbm": package_version("lightgbm"),
+        "catboost": package_version("catboost"),
+    }
+    execution_environment = {
+        "os": platform.platform(),
+        "processor": platform.processor(),
+    }
 
     X_train_df = df_train[URL_ONLY_FEATURES]
     y_train = df_train[TARGET_COL].values
@@ -194,6 +266,7 @@ def run_experiment():
     subgroup_records = []
     calibration_records = []
     benchmark_records = []
+    test_scores_by_model = {}
 
     subgroup_masks = get_subgroup_masks(df_test["URL"])
 
@@ -255,6 +328,7 @@ def run_experiment():
 
         # 4. Predict on Test set
         y_test_raw_scores = clf.predict_proba(X_test_proc)[:, 1]
+        test_scores_by_model[model_name] = y_test_raw_scores
         y_test_platt_scores = calibrator.predict_platt(y_test_raw_scores)
         y_test_iso_scores = calibrator.predict_isotonic(y_test_raw_scores)
 
@@ -357,9 +431,16 @@ def run_experiment():
 
         joblib.dump(full_pipeline, model_path)
         joblib.dump(calibrator, cal_path)
+        artifact_hashes = {
+            "model_sha256": sha256_file(model_path),
+            "calibrator_sha256": sha256_file(cal_path),
+        }
 
         metadata = {
             "model_name": model_name,
+            "model_parameters": {
+                name: repr(value) for name, value in clf.get_params(deep=False).items()
+            },
             "experiment": "C_ADVANCED",
             "features": URL_ONLY_FEATURES,
             "train_cv_ap_mean": cv_ap_mean,
@@ -373,6 +454,11 @@ def run_experiment():
             "brier_test_raw": brier_test_dict["brier_raw"],
             "brier_test_platt": brier_test_dict["brier_platt"],
             "brier_test_isotonic": brier_test_dict["brier_isotonic"],
+            "dataset": dataset_provenance,
+            "split": split_provenance,
+            "software_versions": software_versions,
+            "execution_environment": execution_environment,
+            "artifacts": artifact_hashes,
             "date": pd.Timestamp.now().isoformat(),
         }
         with open(meta_path, "w", encoding="utf-8") as f:
@@ -393,6 +479,57 @@ def run_experiment():
     df_subgroups.to_csv(reports_adv / "subgroups_comparison.csv", index=False)
     df_calibration.to_csv(reports_adv / "calibration_comparison.csv", index=False)
     df_benchmark.to_csv(reports_adv / "benchmark_comparison.csv", index=False)
+    baseline_name = "RandomForest_Baseline"
+    paired_records = []
+    for model_name, scores in test_scores_by_model.items():
+        if model_name == baseline_name:
+            continue
+        result = paired_host_brier_comparison(
+            y_test,
+            test_scores_by_model[baseline_name],
+            scores,
+            df_test[GROUP_COL].to_numpy(),
+            n_boot=2000,
+            seed=RANDOM_STATE,
+        )
+        paired_records.append({
+            "reference_model": baseline_name,
+            "candidate_model": model_name,
+            **result,
+        })
+    adjusted_p = holm_adjust([record["sign_test_p_value"] for record in paired_records])
+    for record, adjusted in zip(paired_records, adjusted_p):
+        record["holm_adjusted_p_value"] = adjusted
+    pd.DataFrame(paired_records).to_csv(
+        reports_adv / "paired_host_brier_comparisons.csv", index=False
+    )
+    run_metadata = {
+        "dataset": dataset_provenance,
+        "split": split_provenance,
+        "software_versions": software_versions,
+        "execution_environment": execution_environment,
+        "artifacts": {
+            path.name: sha256_file(path)
+            for path in sorted(
+                list(output_dir_models.glob("*.joblib"))
+                + list(output_dir_cal.glob("*.joblib"))
+            )
+        },
+        "benchmark_scope": {
+            "latency": "warm model pipeline on precomputed URL features; URL parsing and feature extraction excluded",
+            "memory": "Python allocations traced by tracemalloc; native allocations and process RSS excluded",
+        },
+        "paired_model_comparison": {
+            "metric": "mean per-host Brier loss",
+            "confidence_interval": "95% percentile bootstrap over hosts; 2000 resamples",
+            "hypothesis_test": "two-sided exact sign test on paired host-level loss differences",
+            "multiple_testing": "Holm correction across candidate-vs-baseline comparisons",
+            "external_validation": False,
+        },
+        "date": pd.Timestamp.now().isoformat(),
+    }
+    with open(reports_adv / "run_metadata.json", "w", encoding="utf-8") as f:
+        json.dump(run_metadata, f, indent=2)
 
     print("\n" + "="*70)
     print("ALL EXPERIMENTS COMPLETED SUCCESSFULLY!")

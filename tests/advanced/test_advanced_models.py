@@ -8,6 +8,7 @@ from src.research.advanced_models.evaluator import get_subgroup_masks, evaluate_
 from src.research.advanced_models.calibrator import AdvancedCalibrator, compute_brier_metrics
 from src.research.advanced_models.benchmark import benchmark_model_inference
 from src.config import URL_ONLY_FEATURES
+from sklearn.dummy import DummyClassifier
 
 def test_subgroup_masks_disjointness():
     urls = pd.Series([
@@ -62,3 +63,18 @@ def test_advanced_models_artifacts_exist():
     assert (adv_dir / "lightgbm_url_only.joblib").exists()
     assert (adv_dir / "catboost_url_only.joblib").exists()
     assert (adv_dir / "calibration" / "xgboost_calibrator.joblib").exists()
+
+
+def test_benchmark_reports_measurement_scope():
+    model = DummyClassifier(strategy="constant", constant=0).fit([[0], [1]], [0, 0])
+    result = benchmark_model_inference(model, pd.DataFrame({"feature": [0]}), n_repetitions=2)
+    assert result["latency_scope"] == "warm_model_precomputed_url_features"
+    assert "excludes native allocations" in result["memory_scope"]
+    assert "peak_python_traced_memory_kb" in result
+
+
+def test_single_class_subgroup_auc_is_not_reported_as_perfect():
+    result = evaluate_predictions(np.ones(4, dtype=int), np.array([0.6, 0.7, 0.8, 0.9]))
+    assert np.isnan(result["pr_auc"])
+    assert np.isnan(result["roc_auc"])
+    assert result["recall"] == 1.0
