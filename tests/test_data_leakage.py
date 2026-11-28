@@ -92,6 +92,8 @@ class TestDataLeakageProtection:
 
         # Vérifier que les paramètres n'ont pas bougé
         assert grouper.top_tlds_ == train_top_expected
+        assert isinstance(res_test, np.ndarray)
+        assert res_test.shape == (len(test_df), 1)
         # Tous les TLD inconnus doivent être mappés vers 'autre'
         assert (res_test == "autre").all()
 
