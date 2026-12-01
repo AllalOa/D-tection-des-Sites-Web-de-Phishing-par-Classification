@@ -50,11 +50,13 @@ Accéder ensuite à l'interface dans votre navigateur : **http://127.0.0.1:5000*
      * **Test de Mann-Whitney $U$** sur 31 variables continues ($r$ bisérial de rang).
    - Formulation explicite de $H_0$, $H_1$, statistiques, p-values brutes et ajustées (Bonferroni, Benjamini-Hochberg FDR) et interprétations scientifiques.
 4. **Volet 4 · Benchmark Multi-Modèles & Inférence par Lot (`/benchmark`) :**
-   - Comparaison complète : DummyClassifier (baseline naïve), DecisionTree depth=1, LogisticRegression, DecisionTree CART, RandomForest (Champion déployable), XGBoost, LightGBM, CatBoost.
-   - **Moteur d'inférence par lot :** Téléversez un fichier CSV contenant une liste d'URLs pour obtenir la classification instantanée avec export des résultats au format CSV enrichi.
+   - Comparaison complète sur CSV réel : `HistGradientBoosting` (`GridSearchCV`, PR-AUC `0.9982`, latence `5.6 ms`, `0.21 Mo`), `RandomForest` (Champion gelé, PR-AUC `0.9979`), `ExtraTrees`, `LinearSVC`, `LogisticRegression`, `SVC_RBF`, `DecisionTree`, `KNN`, `PrefixRule` et `DummyClassifier`.
+   - **Moteur d'inférence par lot :** Téléversez un fichier CSV (max `500` URLs) avec choix du protocole (`C`/`D`) et de l'algorithme (`RandomForest` / `HistGradientBoosting`), et exportez les résultats enrichis au format CSV.
 5. **Inférence Temps Réel & Explicabilité SHAP (`/predict`) :**
-   - Test hors ligne d'une URL avec extraction des variables URL_ONLY ; aucune garantie de latence n'est revendiquée.
-   - **Explicabilité Locale TreeSHAP (développée par @mohamedmakhloufi2004) :** Décomposition additive exacte $f(x) = \phi_0 + \sum \phi_i$, restitution des facteurs polarisants (phishing vs légitime), affichage du graphique Waterfall interactif et route API REST `/api/explain`.
+   - Test hors ligne d'une URL avec choix du protocole (`C` / `D`), de l'algorithme (`RandomForest` en probabilité ou `HistGradientBoosting` en *log-odds*) et du seuil (`Standard` / `Haute Précision` sur D).
+   - **Explicabilité Locale TreeSHAP (`IASD15` / `SIAD14`) :** Décomposition additive exacte avec alignement strict `ColumnTransformer` (espace probabilité pour RF, espace *log-odds* avec $\sigma(\text{logit}) = \hat{p}$ pour HGB), facteurs polarisants, risque calibré isotonique OOF, graphique Waterfall cumulatif et routes API `/api/explain` & `/api/explain/global/<exp>`.
+   - **Audit Biais, Ablation & Robustesse (`/limites`, `src/robustness.py`) :** Étude d'ablation (`18 -> 14 -> 10` variables), sensibilité syntaxique sur `1 000` URLs (`63,3%` bascule sur slash final), analyse du sous-groupe critique $G_2$ (`27 252` URLs) et audit multi-graines `Host` vs `RegistrableDomain_PSL`, plus vérification de sensibilité statistique à 1 observation par hôte (`219 094` hôtes).
+   - **Rapport Académique Reproductible :** `python scripts/generate_report.py` compile `docs/Rapport_Projet.md` en `docs/Rapport_Phishing_IASD01.pdf` (`59` pages avec Table des Matières, Liste des Figures et Liste des Tableaux paginées) et `.docx`.
 
 ---
 
@@ -211,11 +213,28 @@ Les rapports détaillés et protocoles scientifiques sont dans `docs/` et `repor
 Le README décrit l'utilisation du logiciel, pas les conclusions scientifiques. Les
 comparaisons entre modèles ne disposent pas encore d'une validation indépendante.
 L'absence de fichier `LICENSE` signifie qu'aucune licence de réutilisation n'est déclarée ;
-le choix revient aux détenteurs des droits.
+le choix revient aux détenteurs des droits (`IASD01`, `IASD15`, `SIAD14`, `SIAD19`, `SIAD20`).
+
+### Nouvelles analyses complémentaires (`src/ml_benchmark.py`, `src/analytics.py`, `src/explain.py`)
+- **Benchmark étendu `GridSearchCV` ($K=5$) :** en Exp. C (18 variables URL), `HistGradientBoosting` atteint `PR-AUC = 0.998236`, `F1 = 0.994128`, `Brier = 0.004341` et `5.63 ms` de latence unitaire (`0.21 Mo` sur disque), devant `RandomForest` champion scellé (`PR-AUC = 0.997916`, `F1 = 0.993650`, `106.36 ms`). Aucun modèle Deep Learning ni LLM n'est utilisé.
+- **Étalonnage probabiliste OOF :** la régression isotonique hors-pli réduit l'ECE test de `RandomForest` Exp. C de `0.00389` à `0.00059` (-84,7 %).
+- **Validation statistique formelle :** `62` tests d'hypothèses (Shapiro-Wilk, D'Agostino-Pearson $K^2$, Levene, Kruskal-Wallis $H$, ANOVA, Mann-Whitney $U$, $\chi^2$) avec corrections exactes Bonferroni ($m=62$) et Benjamini-Hochberg FDR.
+- **Audit de sensibilité `Host` vs Domaine Enregistrable PSL (`eTLD+1`) :** met en évidence `1 559` domaines partagés sous split `Host` ; Exp. C reste stable (`0.997916` → `0.997905`), tandis que Exp. D cède `-2.91` pts de PR-AUC (`0.8585` → `0.8295`).
 
 ---
 
-## 8. Méthodologie et limites
+## 8. Méthodologie, Documentation et Équipe
+
+### Documentation technique modulaire
+- [Rapport Académique Complet (`docs/Rapport_Projet.md`)](docs/Rapport_Projet.md) | [Version PDF (`docs/Rapport_Phishing_IASD01.pdf`)](docs/Rapport_Phishing_IASD01.pdf)
+- [Architecture Technique (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [Installation (`docs/INSTALLATION.md`)](docs/INSTALLATION.md) · [Guide Utilisateur (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)
+- [Méthodologie ML (`docs/ML_METHODOLOGY.md`)](docs/ML_METHODOLOGY.md) · [Explicabilité TreeSHAP (`docs/EXPLAINABILITY.md`)](docs/EXPLAINABILITY.md)
+- [API REST (`docs/API.md`)](docs/API.md) · [Tests & CI (`docs/TESTING.md`)](docs/TESTING.md) · [Sécurité & Limites (`docs/SECURITY_AND_LIMITATIONS.md`)](docs/SECURITY_AND_LIMITATIONS.md)
+- [Journal des modifications (`CHANGELOG.md`)](CHANGELOG.md) · [Contribution (`CONTRIBUTING.md`)](CONTRIBUTING.md)
+
+### Équipe PROJ-IASD01 (anonymat académique strict)
+- **Membres :** `IASD01` (Leader), `IASD15`, `SIAD14`, `SIAD19`, `SIAD20`.
+- **Conformité du cours vérifiée :** ≥ 10 000 observations (`235 370`), ≥ 10 attributs (`50` / `18` / `10`), ≥ 2 tests statistiques (`62` tests formels), `GridSearchCV` + `GroupKFold(K=5)`, aucun Deep Learning ni LLM, reproductibilité et mention transparente des outils IA dans le rapport.
 
 - **Hermétisme strict :** Toutes les transformations (standardisation `StandardScaler`, regroupement `TLDGrouper`, encodage `OneHotEncoder`, transformation `log1p`) sont isolées **à l'intérieur du pipeline scikit-learn** et ajustées exclusivement sur le partitionnement d'entraînement.
 - **Découpage par Hôte :** Aucun domaine ou nom d'hôte n'est partagé entre train et test (`GroupShuffleSplit` et `GroupKFold` par hôte), garantissant une évaluation exempte de mémorisation de domaine.

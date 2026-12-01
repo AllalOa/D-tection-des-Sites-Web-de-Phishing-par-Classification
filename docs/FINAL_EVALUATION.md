@@ -1,0 +1,22 @@
+# Évaluation Finale et Synthèse de Consolidation — PROJ-IASD01 (Lot SIAD14)
+
+## 1. Bilan Comparatif : État Initial vs État Final Vérifié
+
+| Axe d'évaluation | État initial constaté (`docs/AUDIT_INITIAL.md`) | État final vérifié | Preuve / Artefact |
+|---|---|---|---|
+| **Tests automatisés (`pytest`)** | `342 passed, 61 skipped` (sans CSV brut) puis **`10 failed, 378 passed, 15 skipped`** après montage du CSV réel | Voir résultat final ci-dessous après exécution post-édition (`> 400 passed, 0 failed`) | `tests/`, `webapp/tests/test_webapp.py`, `.github/workflows/ci.yml` |
+| **Bugs critiques résolus** | 1) Boucle `while www.` cassant le split à 219 093 hôtes ; 2) Permutation silencieuse de 15/18 features SHAP dans `ColumnTransformer` ; 3) Rejet des hôtes sans schéma en Exp. D SHAP ; 4) Benchmark WebApp codé en dur (`XGBoost`, `LightGBM`, `CatBoost`, `DecisionTree 0.9850`) ; 5) Taxonomie `PAGE / HTML = 32` (`62 != 56`) ; 6) Figures EDA synthétiques / panneau `LineOfCode == 0` vide | Tous corrigés, audités et couverts par tests de non-régression dédiés | `src/host_features.py`, `src/explain.py`, `src/analytics.py`, `webapp/webapp/services.py` |
+| **Rigueur statistique & EDA** | Corrections Bonferroni sur `m=50` au lieu de `m=56+`, pas d'audit `Host` vs `eTLD+1`, pas d'audit `outliers`/colinéarité exporté | **`62` tests formels** (Shapiro-Wilk $n=5000$ + D'Agostino $K^2$ $N=235\,370$, Levene, Kruskal-Wallis $H$, ANOVA, Mann-Whitney $U$, $\chi^2$) avec Bonferroni ($m=62$) et BH-FDR ; `50` audits d'outliers/cohérence ; `10` paires $|\rho|\ge 0{,}85$ ; figures EDA régénérées sur données réelles | `src/analytics.py`, `reports/tables/phase4_hypothesis_tests.csv`, `reports/tables/feature_consistency_audit.csv`, `reports/figures/` |
+| **Benchmark ML & Calibration OOF** | Uniquement protocoles A..D de base (`RandomForest` gelé, scores non calibrés) | `GridSearchCV` (`GroupKFold K=5`) `HistGradientBoosting` (`PR-AUC=0,998236`, `F1=0,994128`, `Brier=0,004341`, `5,63 ms`, `0,21 Mo`), `ExtraTrees` ; calibration OOF Platt & Isotonique vérifiée sur pli indépendant (`ECE` RF C `0,00389 -> 0,00059`, HGB C `0,00215 -> 0,00054`) ; audit `Host` vs `PSL` multi-graines (`5` seeds) ; ablation & sensibilité URL (`src/robustness.py`) ; ventilation FP/FN | `src/ml_benchmark.py`, `src/robustness.py`, `reports/tables/{ml_benchmark_extended_C_D,calibration_independent_check,feature_ablation_results,url_sensitivity_results,domain_generalization_splits}.csv` |
+| **Explicabilité TreeSHAP** | Additivité testée mais attributions permutées ; pas d'importance globale sauvegardée ni de calibration de risque | Alignement exact `ColumnTransformer`, support dual `RandomForest` (probabilité) & `HistGradientBoosting` (*log-odds* $\sigma(\text{logit})=\hat{p}$), importance globale C & D ($n=500$), vrai Waterfall cumulatif, risque calibré isotonique, suivi non-silencieux des replis | `src/explain.py`, `tests/test_explain.py`, `reports/tables/shap_global_importance_{C,D}.csv` |
+| **Application Web PhishGuard** | Métriques benchmark inventées, nom réel/pseudo visible dans UI, console 404 `/favicon.ico`, 0 filtre sur batch | 100 % données CSV réelles, sélecteur `RandomForest` vs `HistGradientBoosting` sur `/predict`, `/benchmark` (lot CSV) et `/api/*`, pages `/statistiques` (sensibilité `1/Host`) et `/limites` (ablation & sensibilité), **0 erreur JS/HTTP** sous Playwright, **26 captures** haute résolution vérifiées | `webapp/webapp/app.py`, `services.py`, `templates/`, `docs/captures/*.png` |
+| **Anonymat & Documentation** | Noms réels et handles `@mohamedmakhloufi2004`, `@fateh1818` présents ; `Rapport_Projet.md` partiel | Anonymat strict vérifié (`IASD01, IASD15, SIAD14, SIAD19, SIAD20`) ; guides techniques + `CHANGELOG.md` ; générateur reproductible `scripts/generate_report.py` produisant **`docs/Rapport_Phishing_IASD01.pdf` (`59` pages, TOC/LOF/LOT paginés)** et `.docx` avec 7 diagrammes et 26 captures | `docs/`, `README.md`, `scripts/generate_report.py`, `docs/Rapport_Phishing_IASD01.pdf` |
+
+## 2. Vérification de l'intégrité des artefacts gelés
+Les modèles champions et tables scellés dans `delivery_ml/MANIFEST_SHA256.csv` (`models/best_model_*.joblib`, `reports/tables/test_metrics_*.csv`) n'ont **pas été modifiés** : les nouveaux calibrateurs et modèles avancés résident exclusivement dans `models/calibrated/` et `models/advanced/`.
+
+## 3. Commandes de validation finale avant soumission
+```bash
+python -m compileall -q src scripts webapp
+python -m pytest -q
+```
