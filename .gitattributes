@@ -1,0 +1,2 @@
+# Preserve CRLF line endings for frozen manifest-hashed model metadata JSON files
+models/model_metadata_*.json text eol=crlf
