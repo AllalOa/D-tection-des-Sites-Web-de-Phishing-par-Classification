@@ -188,3 +188,31 @@ class TestDataLeakageProtection:
         loaded_preds = loaded_pipe.predict_proba(test_df[URL_ONLY_FEATURES])
 
         np.testing.assert_array_almost_equal(initial_preds, loaded_preds, decimal=6)
+
+    def test_domain_leakage_audit_psl_has_zero_overlap(self):
+        """Vérifie l'audit de sensibilité Host vs RegistrableDomain_PSL s'il est généré."""
+        import pandas as pd
+        from src.config import TABLES_DIR
+
+        audit_path = TABLES_DIR / "domain_leakage_audit.csv"
+        if not audit_path.is_file():
+            pytest.skip("domain_leakage_audit.csv non généré.")
+        df = pd.read_csv(audit_path)
+        psl_rows = df[df["split_strategy"] == "RegistrableDomain_PSL"]
+        assert not psl_rows.empty
+        assert (psl_rows["host_overlap"] == 0).all()
+        assert (psl_rows["registrable_domain_overlap"] == 0).all()
+
+    def test_calibration_artifact_improves_ece_if_present(self):
+        """Vérifie que l'étalonnage isotonique OOF réduit l'ECE de test sur Exp. C."""
+        import pandas as pd
+        from src.config import TABLES_DIR
+
+        cal_path = TABLES_DIR / "calibration_summary_C_D.csv"
+        if not cal_path.is_file():
+            pytest.skip("calibration_summary_C_D.csv non généré.")
+        df = pd.read_csv(cal_path)
+        rf_c = df[(df["experiment"] == "C") & (df["model"] == "RandomForest")]
+        raw_ece = float(rf_c[rf_c["calibration"] == "Raw"]["test_ece"].iloc[0])
+        iso_ece = float(rf_c[rf_c["calibration"] == "Isotonic"]["test_ece"].iloc[0])
+        assert iso_ece < raw_ece

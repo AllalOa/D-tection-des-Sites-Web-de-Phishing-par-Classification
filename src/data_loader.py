@@ -94,7 +94,8 @@ def load_data(csv_path=None, verbose: bool = True) -> pd.DataFrame:
             f"Attendu : {expected_values}"
         )
 
-    # ── 5. Suppression des URL dupliquées (garde la première occurrence) ─
+    # ── 5. Conservation de l'index brut et suppression des URL dupliquées ─
+    df["raw_index"] = df.index
     n_before = len(df)
     df = df.drop_duplicates(subset=["URL"], keep="first").reset_index(drop=True)
     n_removed = n_before - len(df)
