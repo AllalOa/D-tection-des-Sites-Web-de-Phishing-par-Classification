@@ -14,9 +14,9 @@
 
 <!-- Section 1 : Benchmark Multi-Modèles -->
 <div class="card border-0 bg-dark-subtle shadow-sm mb-4">
-    <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex justify-content-between align-items-center">
-        <h5 class="h6 mb-0 text-light"><i class="bi bi-trophy me-2 text-warning"></i>Benchmark Académique : Baseline vs Modèles Ensembles (Expérience C - URL ONLY)</h5>
-        <span class="badge bg-secondary-subtle text-light small">Jeu de test scellé (46 878 URLs)</span>
+    <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="h6 mb-0 text-light"><i class="bi bi-trophy me-2 text-warning"></i>Benchmark Académique Réel : Baselines vs Ensembles & GridSearchCV (Exp. C — URL ONLY)</h5>
+        <span class="badge bg-secondary-subtle text-light small">Jeu de test scellé (46 878 URLs) — Source CSV vérifiée</span>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -30,16 +30,17 @@
                         <th class="text-center">ROC-AUC</th>
                         <th class="text-center">Précision</th>
                         <th class="text-center">Rappel</th>
-                        <th>Validation Croisée (AP)</th>
-                        <th class="text-center">Latence</th>
+                        <th class="text-center">Brier</th>
+                        <th>CV AP (K=5)</th>
+                        <th class="text-center">Latence 1-URL</th>
                         <th class="text-center">Statut</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for b in benchmarks %}
-                    <tr {% if 'Retenu' in b.model %}class="table-active"{% endif %}>
+                    <tr {% if 'Champion' in b.status or 'RandomForest' in b.model %}class="table-active"{% endif %}>
                         <td class="fw-bold text-light">
-                            {% if 'Retenu' in b.model %}<i class="bi bi-star-fill text-warning me-1"></i>{% endif %}
+                            {% if 'Champion' in b.status or 'RandomForest' in b.model %}<i class="bi bi-star-fill text-warning me-1"></i>{% endif %}
                             {{ b.model }}
                         </td>
                         <td><span class="badge bg-dark text-secondary border border-secondary border-opacity-10">{{ b.type }}</span></td>
@@ -50,12 +51,13 @@
                         <td class="text-center font-monospace text-light">{{ "%.4f"|format(b.roc_auc) }}</td>
                         <td class="text-center font-monospace text-secondary">{{ "%.4f"|format(b.precision) }}</td>
                         <td class="text-center font-monospace text-secondary">{{ "%.4f"|format(b.recall) }}</td>
+                        <td class="text-center font-monospace text-info">{{ "%.5f"|format(b.brier_score) if (b.brier_score is defined and b.brier_score is not none) else '—' }}</td>
                         <td class="font-monospace small text-secondary">{{ b.cv_score }}</td>
-                        <td class="text-center font-monospace text-info">{{ b.latency_ms }} ms</td>
+                        <td class="text-center font-monospace text-info">{{ b.latency_ms }}{% if b.latency_ms != '—' %} ms{% endif %}</td>
                         <td class="text-center">
                             {% if 'Champion' in b.status %}
                             <span class="badge bg-success-subtle text-success border border-success-subtle">{{ b.status }}</span>
-                            {% elif 'Optimisé' in b.status %}
+                            {% elif 'GridSearchCV' in b.status or 'Optimisé' in b.status %}
                             <span class="badge bg-info-subtle text-info border border-info-subtle">{{ b.status }}</span>
                             {% elif 'Baseline' in b.status %}
                             <span class="badge bg-secondary-subtle text-secondary">{{ b.status }}</span>
@@ -68,14 +70,71 @@
                 </tbody>
             </table>
         </div>
+        <div class="p-3 border-top border-secondary border-opacity-10">
+            <div style="height: 240px;"><canvas id="benchmarkChart" role="img" aria-label="Comparaison PR-AUC et F1-Score"></canvas></div>
+        </div>
     </div>
 </div>
+
+<!-- Calibration OOF & Seuillage -->
+{% if calibration %}
+<div class="card border-0 bg-dark-subtle shadow-sm mb-4">
+    <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="h6 mb-0 text-light"><i class="bi bi-sliders me-2 text-info"></i>Étalonnage Probabiliste OOF (Platt Scaling & Régression Isotonique)</h5>
+        <span class="badge bg-info-subtle text-info small">Ajusté strictement sur OOF Train (zéro fuite)</span>
+    </div>
+    <div class="card-body p-3">
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="text-secondary"><tr><th>Exp.</th><th>Modèle</th><th>Méthode</th><th class="text-end">Brier Test</th><th class="text-end">ECE Test</th><th class="text-end">PR-AUC</th></tr></thead>
+                        <tbody>
+                            {% for c in calibration %}
+                            <tr>
+                                <td><span class="badge bg-secondary">{{ c.experiment }}</span></td>
+                                <td class="text-light">{{ c.model }}</td>
+                                <td class="font-monospace text-info">{{ c.calibration }}</td>
+                                <td class="text-end font-monospace text-light">{{ "%.5f"|format(c.test_brier) }}</td>
+                                <td class="text-end font-monospace text-success fw-bold">{{ "%.5f"|format(c.test_ece) }}</td>
+                                <td class="text-end font-monospace text-secondary">{{ "%.4f"|format(c.test_pr_auc) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                {% if thresholds %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="text-secondary"><tr><th>Exp.</th><th>Politique OOF</th><th class="text-end">Seuil</th><th class="text-end">Précision</th><th class="text-end">Rappel</th><th class="text-end">F1 Test</th></tr></thead>
+                        <tbody>
+                            {% for th in thresholds %}
+                            <tr>
+                                <td><span class="badge bg-secondary">{{ th.experiment }}</span></td>
+                                <td class="text-light">{{ th.policy }}</td>
+                                <td class="text-end font-monospace">{{ "%.3f"|format(th.threshold) }}</td>
+                                <td class="text-end font-monospace">{{ "%.4f"|format(th.precision) }}</td>
+                                <td class="text-end font-monospace">{{ "%.4f"|format(th.recall) }}</td>
+                                <td class="text-end font-monospace text-success fw-bold">{{ "%.4f"|format(th.f1) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- Section 2 : Inférence par lot (Upload CSV) -->
 <div class="card border-0 bg-dark-subtle shadow-sm mb-4">
     <div class="card-header bg-transparent border-0 pt-3 px-3">
         <h5 class="h6 mb-0 text-light"><i class="bi bi-file-earmark-arrow-up me-2 text-primary"></i>Inférence par Lot : Importer un fichier CSV d'URLs</h5>
-        <small class="text-secondary">Téléversez un fichier CSV (contenant une colonne <code>url</code>, <code>link</code>, ou la première colonne textuelle). Inférence instantanée via le modèle scellé Expérience C.</small>
+        <small class="text-secondary">Téléversez un fichier CSV (colonne <code>url</code>, <code>link</code>, <code>domain</code> ou première colonne textuelle). Maximum {{ 500 }} URLs par lot.</small>
     </div>
     <div class="card-body p-3">
         {% if batch_error %}
@@ -86,12 +145,26 @@
         {% endif %}
 
         <form method="POST" enctype="multipart/form-data" class="row g-3 align-items-end">
-            <div class="col-md-8">
+            <div class="col-md-4">
                 <label for="csv_file" class="form-label text-secondary small fw-semibold">Fichier CSV à classifier</label>
                 <input class="form-control bg-dark border-secondary border-opacity-10 text-light" type="file" id="csv_file" name="csv_file" accept=".csv" required>
             </div>
-            <div class="col-md-4">
-                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-play-circle me-1"></i>Classifier le Fichier CSV</button>
+            <div class="col-md-3">
+                <label for="batchExp" class="form-label text-secondary small fw-semibold">Protocole utilisé</label>
+                <select class="form-select bg-dark border-secondary border-opacity-10 text-light" id="batchExp" name="experiment">
+                    <option value="C" {% if selected_batch_exp|default('C') == 'C' %}selected{% endif %}>Exp. C — URL-Only (18 vars)</option>
+                    <option value="D" {% if selected_batch_exp == 'D' %}selected{% endif %}>Exp. D — Host-Only (10 vars)</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="batchModelType" class="form-label text-secondary small fw-semibold">Algorithme</label>
+                <select class="form-select bg-dark border-secondary border-opacity-10 text-light" id="batchModelType" name="model_type">
+                    <option value="random_forest" {% if selected_batch_model|default('random_forest') == 'random_forest' %}selected{% endif %}>RandomForest</option>
+                    <option value="hist_gradient_boosting" {% if selected_batch_model == 'hist_gradient_boosting' %}selected{% endif %}>HistGradientBoosting</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-play-circle me-1"></i>Classifier</button>
             </div>
         </form>
 
@@ -126,10 +199,19 @@
             </div>
         </div>
 
-        <!-- Bouton d'export CSV -->
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="mb-0 text-light small"><i class="bi bi-table me-1"></i>Aperçu des Résultats (Colonne utilisée : <code>{{ batch_results.url_column_used }}</code>)</h6>
-            <button class="btn btn-sm btn-success" onclick="downloadBatchCSV()"><i class="bi bi-download me-1"></i>Exporter les Prédictions (CSV)</button>
+        <!-- Barre de recherche & Bouton d'export CSV -->
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h6 class="mb-0 text-light small"><i class="bi bi-table me-1"></i>Aperçu des Résultats (Exp. {{ batch_results.experiment|default('C') }} · Colonne : <code>{{ batch_results.url_column_used }}</code>)</h6>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <input type="text" id="batchSearch" class="form-control form-control-sm bg-dark border-secondary border-opacity-25 text-light" placeholder="Filtrer URL..." style="width: 170px;">
+                <select id="batchVerdictFilter" class="form-select form-select-sm bg-dark border-secondary border-opacity-25 text-light" style="width: 150px;">
+                    <option value="ALL">Tous verdicts</option>
+                    <option value="PHISHING">PHISHING</option>
+                    <option value="LEGITIME">LÉGITIME</option>
+                    <option value="ERREUR">ERREUR</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-success" onclick="downloadBatchCSV()"><i class="bi bi-download me-1"></i>Exporter CSV</button>
+            </div>
         </div>
 
         <!-- Tableau des résultats par lot -->
@@ -146,7 +228,7 @@
                 </thead>
                 <tbody>
                     {% for r in batch_results.records %}
-                    <tr>
+                    <tr class="batch-row" data-url="{{ r.url|lower }}" data-verdict="{{ r.verdict }}">
                         <td class="text-muted">{{ loop.index }}</td>
                         <td class="font-monospace text-light text-truncate" style="max-width: 380px;" title="{{ r.url }}">{{ r.url }}</td>
                         <td class="text-center">
@@ -172,6 +254,43 @@
 </div>
 
 <script>
+const BENCH = {{ benchmarks|tojson }};
+if (document.getElementById('benchmarkChart') && typeof Chart !== 'undefined' && BENCH.length > 0) {
+    new Chart(document.getElementById('benchmarkChart'), {
+        type: 'bar',
+        data: {
+            labels: BENCH.map(b => b.model),
+            datasets: [
+                { label: 'PR-AUC (Test)', data: BENCH.map(b => b.pr_auc), backgroundColor: 'rgba(52,224,161,0.75)', borderRadius: 4 },
+                { label: 'F1-Score (Test)', data: BENCH.map(b => b.f1), backgroundColor: 'rgba(77,141,255,0.75)', borderRadius: 4 },
+                { label: 'ROC-AUC (Test)', data: BENCH.map(b => b.roc_auc), backgroundColor: 'rgba(255,159,67,0.7)', borderRadius: 4 }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: { y: { min: 0.4, max: 1.02 } },
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+}
+
+(function initBatchFilter() {
+    const searchEl = document.getElementById('batchSearch');
+    const verdictEl = document.getElementById('batchVerdictFilter');
+    if (!searchEl || !verdictEl) return;
+    function applyBatchFilter() {
+        const q = searchEl.value.toLowerCase().trim();
+        const v = verdictEl.value;
+        document.querySelectorAll('.batch-row').forEach(tr => {
+            const matchUrl = !q || tr.dataset.url.includes(q);
+            const matchV = v === 'ALL' || tr.dataset.verdict === v;
+            tr.style.display = (matchUrl && matchV) ? '' : 'none';
+        });
+    }
+    searchEl.addEventListener('input', applyBatchFilter);
+    verdictEl.addEventListener('change', applyBatchFilter);
+})();
+
 function downloadBatchCSV() {
     const records = {{ batch_results.records|tojson if batch_results else '[]' }};
     if (!records || records.length === 0) return;

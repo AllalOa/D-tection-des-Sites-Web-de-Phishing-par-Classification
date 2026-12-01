@@ -455,4 +455,84 @@ def test_api_explain_unknown_experiment(real_artifacts_client):
     assert resp_unknown.get_json()["success"] is False
 
 
+def test_api_explain_global_c_and_d(real_artifacts_client):
+    """Vérifie la route /api/explain/global/<exp> pour C et D et le rejet de A."""
+    resp_c = real_artifacts_client.get("/api/explain/global/C")
+    assert resp_c.status_code == 200
+    data_c = resp_c.get_json()
+    assert data_c["success"] is True
+    assert data_c["experiment"] == "C"
+    assert len(data_c["features"]) == 18
+    assert data_c["features"][0]["feature"] == "IsHTTPS"
+
+    resp_d = real_artifacts_client.get("/api/explain/global/D")
+    assert resp_d.status_code == 200
+    assert resp_d.get_json()["features"][0]["feature"] == "HostNoOfSubDomain"
+
+    resp_a = real_artifacts_client.get("/api/explain/global/A")
+    assert resp_a.status_code == 400
+
+
+def test_quality_taxonomy_totals_56(real_artifacts_client):
+    """Vérifie la cohérence 18 + 26 + 6 + 6 = 56 variables sur /quality."""
+    qc = svc.load_quality_control(svc.DEFAULT_TABLES_DIR)
+    assert sum(f["count"] for f in qc["feature_families"]) == 56
+    resp = real_artifacts_client.get("/quality")
+    assert resp.status_code == 200
+    assert "Cohérence des Caractéristiques" in resp.text
+
+
+def test_benchmark_uses_real_csv_models(real_artifacts_client):
+    """Vérifie que /benchmark utilise les métriques réelles (sans valeurs synthétiques)."""
+    resp = real_artifacts_client.get("/benchmark")
+    assert resp.status_code == 200
+    assert "RandomForest" in resp.text
+    assert "HistGradientBoosting" in resp.text
+    assert "XGBoost" not in resp.text
+
+
+def test_anonymity_strict_in_rendered_pages(real_artifacts_client):
+    """Vérifie qu'aucun nom réel ou identifiant GitHub personnel n'apparaît dans l'UI."""
+    forbidden = ("mohamedmakhloufi", "fateh1818", "makhloufi", "gmail.com")
+    for route in ("/", "/quality", "/eda", "/statistiques", "/benchmark", "/predict", "/evaluation/C", "/limites"):
+        resp = real_artifacts_client.get(route)
+        assert resp.status_code == 200
+        low = resp.text.lower()
+        for token in forbidden:
+            assert token not in low, f"Fuite d'anonymat '{token}' détectée sur {route}"
+
+
+def test_api_predict_and_explain_hist_gradient_boosting(real_artifacts_client):
+    """Vérifie le support complet de model_type='hist_gradient_boosting' sur C et D."""
+    r_pred = real_artifacts_client.post(
+        "/api/predict",
+        json={"url": "https://www.python.org", "experiment": "C", "model_type": "hist_gradient_boosting"},
+    )
+    assert r_pred.status_code == 200
+    dp = r_pred.get_json()
+    assert dp["success"] is True
+    assert dp["model_name"] == "HistGradientBoosting"
+
+    r_exp = real_artifacts_client.post(
+        "/api/explain",
+        json={"url": "https://www.python.org", "experiment": "C", "model_type": "hist_gradient_boosting"},
+    )
+    assert r_exp.status_code == 200
+    de = r_exp.get_json()
+    assert de["success"] is True
+    assert de["shap_space"] == "log_odds"
+    assert de["additivity_valid"] is True
+
+    r_bad = real_artifacts_client.post(
+        "/api/predict",
+        json={"url": "https://www.python.org", "experiment": "C", "model_type": "deep_llm"},
+    )
+    assert r_bad.status_code == 400
+
+
+def test_limits_page_shows_robustness_ablation(real_artifacts_client):
+    resp = real_artifacts_client.get("/limites")
+    assert resp.status_code == 200
+    assert "Ablation des caractéristiques" in resp.text
+    assert "Host vs Domaine Enregistrable" in resp.text
 

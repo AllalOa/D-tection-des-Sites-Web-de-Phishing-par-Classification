@@ -272,6 +272,58 @@
     </div>
 </div>
 {% else %}{{ missing('subgroups_evaluation_' ~ exp.tag ~ '.csv', 'python -m src.evaluate --experiment ' ~ exp.tag) }}{% endif %}
+
+{% if global_shap %}
+<h3 class="section-title"><i class="bi bi-diagram-3 me-2"></i>Importance Globale TreeSHAP (Exp. {{ exp.tag }}, n = {{ global_shap[0].n_samples }})</h3>
+<div class="card kpi-card mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light">
+                    <tr><th>Descripteur</th><th>Description</th><th class="text-end">Mean |φᵢ|</th><th class="text-end">Mean φᵢ (signé)</th><th class="text-end">Écart-type</th></tr>
+                </thead>
+                <tbody>
+                {% for row in global_shap[:12] %}
+                    <tr>
+                        <td class="font-monospace fw-semibold">{{ row.feature }}</td>
+                        <td class="text-muted small">{{ row.description }}</td>
+                        <td class="text-end font-monospace fw-bold text-primary">{{ "%.4f"|format(row.mean_abs_shap) }}</td>
+                        <td class="text-end font-monospace">{{ "%+.4f"|format(row.mean_signed_shap) }}</td>
+                        <td class="text-end font-monospace text-muted">{{ "%.4f"|format(row.std_shap) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if error_breakdown %}
+<h3 class="section-title"><i class="bi bi-bug me-2"></i>Analyse Structurelle des Erreurs (FP / FN)</h3>
+<div class="card kpi-card mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light">
+                    <tr><th>Type d'erreur</th><th class="text-end">Effectif</th><th class="text-end">Préfixe https://www. ou www.</th><th class="text-end">Score moyen</th><th>Top 3 TLD</th></tr>
+                </thead>
+                <tbody>
+                {% for er in error_breakdown %}
+                    <tr>
+                        <td class="fw-semibold">{{ er.error_type }}</td>
+                        <td class="text-end font-monospace">{{ er.count }}</td>
+                        <td class="text-end font-monospace">{{ er.https_www_or_www_count }} ({{ er.https_www_or_www_pct }} %)</td>
+                        <td class="text-end font-monospace">{{ "%.4f"|format(er.mean_model_score) }}</td>
+                        <td class="small">{{ er.top_3_tlds }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
