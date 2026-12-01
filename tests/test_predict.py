@@ -262,3 +262,19 @@ class TestPredictUrl:
         with patch.object(Path, "exists", return_value=False):
             with pytest.raises(FileNotFoundError, match="Modèle introuvable"):
                 predict_url("https://www.example.com")
+
+    def test_hist_gradient_boosting_prediction_c_and_d(self):
+        """Vérifie l'inférence C et D avec model_type='hist_gradient_boosting'."""
+        res_c = predict_url("https://www.python.org", experiment="C", model_type="hist_gradient_boosting")
+        assert res_c["model_name"] == "HistGradientBoosting"
+        assert res_c["predicted_class"] == 0
+
+        res_d = predict_url("secure-banking-alert.xyz", experiment="D", model_type="hgb")
+        assert res_d["model_name"] == "HistGradientBoosting"
+        assert res_d["experiment"] == "D"
+
+        with pytest.raises(ValueError, match="haute précision"):
+            predict_url("secure-banking-alert.xyz", experiment="D", threshold="high_precision", model_type="hgb")
+
+        with pytest.raises(ValueError, match="Type de modèle inconnu"):
+            predict_url("https://www.python.org", experiment="C", model_type="invalid_model")

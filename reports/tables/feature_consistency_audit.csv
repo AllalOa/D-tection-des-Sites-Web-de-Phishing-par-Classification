@@ -1,0 +1,51 @@
+feature,family,available_offline,source_status,exact_match_pct,mae_vs_csv,max_abs_diff,note
+URLLength,URL_ONLY,True,CSV_ONLY,20.58,0.794405,35.0,Divergence documentée avec le CSV original (artefact s[:-1] / arrondi)
+DomainLength,URL_ONLY,True,RECALC,99.98,0.0015,40.0,Reproduit de manière déterministe depuis l'URL
+IsDomainIP,URL_ONLY,True,RECALC,99.99,0.000127,1.0,Reproduit de manière déterministe depuis l'URL
+TLDLength,URL_ONLY,True,RECALC,99.74,0.007061,9.0,Reproduit de manière déterministe depuis l'URL
+NoOfSubDomain,URL_ONLY,True,RECALC,99.74,0.005213,3.0,Reproduit de manière déterministe depuis l'URL
+HasObfuscation,URL_ONLY,True,RECALC,99.83,0.001699,1.0,Reproduit de manière déterministe depuis l'URL
+NoOfObfuscatedChar,URL_ONLY,True,RECALC,99.66,0.026099,298.0,Reproduit de manière déterministe depuis l'URL
+ObfuscationRatio,URL_ONLY,True,RECALC,99.63,0.000119,0.2948,Reproduit de manière déterministe depuis l'URL
+NoOfLettersInURL,URL_ONLY,True,CSV_ONLY,0.0,7.781718,85.0,Divergence documentée avec le CSV original (artefact s[:-1] / arrondi)
+LetterRatioInURL,URL_ONLY,True,CSV_ONLY,0.0,0.261711,0.5619,Divergence documentée avec le CSV original (artefact s[:-1] / arrondi)
+NoOfDegitsInURL,URL_ONLY,True,RECALC,99.49,0.005166,7.0,Reproduit de manière déterministe depuis l'URL
+DegitRatioInURL,URL_ONLY,True,CSV_ONLY,79.3,0.000438,0.0526,Divergence documentée avec le CSV original (artefact s[:-1] / arrondi)
+NoOfEqualsInURL,URL_ONLY,True,RECALC,99.89,0.001058,1.0,Reproduit de manière déterministe depuis l'URL
+NoOfQMarkInURL,URL_ONLY,True,RECALC,99.99,5.1e-05,1.0,Reproduit de manière déterministe depuis l'URL
+NoOfAmpersandInURL,URL_ONLY,True,RECALC,98.66,0.045686,149.0,Reproduit de manière déterministe depuis l'URL
+NoOfOtherSpecialCharsInURL,URL_ONLY,True,CSV_ONLY,0.01,2.281901,402.0,Divergence documentée avec le CSV original (artefact s[:-1] / arrondi)
+SpacialCharRatioInURL,URL_ONLY,True,CSV_ONLY,0.0,0.061992,0.397,Divergence documentée avec le CSV original (artefact s[:-1] / arrondi)
+IsHTTPS,URL_ONLY,True,RECALC,99.79,0.002095,1.0,Reproduit de manière déterministe depuis l'URL
+LineOfCode,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+LargestLineLength,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasTitle,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasFavicon,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+Robots,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+IsResponsive,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfURLRedirect,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfSelfRedirect,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasDescription,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfPopup,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfiFrame,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasExternalFormSubmit,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasSocialNet,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasSubmitButton,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasHiddenFields,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasPasswordField,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+Bank,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+Pay,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+Crypto,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+HasCopyrightInfo,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfImage,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfCSS,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfJS,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfSelfRef,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfEmptyRef,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+NoOfExternalRef,PAGE_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Requiert le DOM HTML distant (indisponible hors-ligne sans scraping)
+URLSimilarityIndex,DERIVED_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Variable dérivée opaque non reproductible hors-ligne
+CharContinuationRate,DERIVED_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Variable dérivée opaque non reproductible hors-ligne
+TLDLegitimateProb,DERIVED_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Variable dérivée opaque non reproductible hors-ligne
+URLCharProb,DERIVED_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Variable dérivée opaque non reproductible hors-ligne
+DomainTitleMatchScore,DERIVED_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Variable dérivée opaque non reproductible hors-ligne
+URLTitleMatchScore,DERIVED_FEATURES,False,CSV_ONLY_PAGE_OR_DERIVED,,,,Variable dérivée opaque non reproductible hors-ligne

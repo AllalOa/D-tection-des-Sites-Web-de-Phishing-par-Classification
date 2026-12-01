@@ -1,6 +1,6 @@
 # RAPPORT COMPARATIF SCIENTIFIQUE — MODÈLES AVANCÉS (PHASE 4)
 
-**Auteur :** Fateh (@fateh1818), Membre 4  
+**Auteur :** SIAD19 (Membre de l'équipe PROJ-IASD01)  
 **Projet :** Détection des Sites Web de Phishing par Classification  
 **Branche :** `feature/siad19-advanced-research`  
 **Dataset :** PhiUSIIL (235 370 observations — 188 492 Train / 46 878 Test)  

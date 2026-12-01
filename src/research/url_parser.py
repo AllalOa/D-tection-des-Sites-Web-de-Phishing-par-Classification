@@ -1,5 +1,5 @@
 """
-src/research/url_parser.py - Analyseur d'URL robuste et conforme (Membre 4 - Fateh).
+src/research/url_parser.py - Analyseur d'URL robuste et conforme (SIAD19).
 
 Fournit :
 - Parsing robuste des URLs HTTP, HTTPS et sans schéma.

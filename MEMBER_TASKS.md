@@ -1,8 +1,8 @@
-# Feuille de Route & Spécifications — Membre IASD15 (@mohamedmakhloufi2004)
+# Feuille de Route & Spécifications — Membre IASD15
 **Projet :** PROJ-IASD01 — Détection des sites web de phishing par classification  
 **Objectif :** Rééquilibrer l'impact de contribution de 57% (note actuelle : 8.52/20) vers **100% d'impact (note cible : 18.0 - 20.0/20)**.
 
-Ce document décrit avec précision les 4 briques techniques dont la réalisation exclusive incombe à **mohamedmakhloufi2004 (IASD15)**.
+Ce document décrit avec précision les 4 briques techniques dont la réalisation exclusive incombe à **IASD15**.
 
 ---
 
@@ -21,7 +21,7 @@ Le module doit fournir une classe `PhishExplainer` avec l'API suivante :
 ```python
 """
 src/explain.py — Moteur d'explicabilité locale SHAP / LIME.
-Auteur assigné : mohamedmakhloufi2004 (IASD15)
+Auteur assigné : IASD15
 """
 
 from typing import Dict, Any, List, Optional

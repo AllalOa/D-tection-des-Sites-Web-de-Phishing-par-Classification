@@ -17,13 +17,5 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - name: Compile Python sources
         run: python -m compileall -q src scripts webapp
-      - name: Targeted tests and repository consistency
-        run: >-
-          python -m pytest -q
-          tests/test_reproducibility.py
-          tests/test_repository_consistency.py
-          tests/test_predict.py
-          tests/test_advanced_research.py
-          tests/test_data_leakage.py
-          tests/test_url_features.py
-          webapp/tests/test_webapp.py
+      - name: Run full non-dataset pytest suite
+        run: python -m pytest -q

@@ -1,5 +1,5 @@
 """
-src/research/model_manager.py - Gestionnaire de modèles optimisé en mémoire (Membre 4 - Fateh).
+src/research/model_manager.py - Gestionnaire de modèles optimisé en mémoire (SIAD19).
 
 Fournit :
 - Chargement paresseux (lazy loading) des pipelines scikit-learn (.joblib) et métadonnées (.json).

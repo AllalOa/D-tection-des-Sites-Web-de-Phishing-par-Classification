@@ -204,6 +204,13 @@ def evaluation(experiment="C"):
         subgroups=svc.table_records(TABLES_DIR, f"subgroups_evaluation_{tag}.csv"),
         feat_importance=(svc.table_records(TABLES_DIR, "permutation_importance_C.csv")
                          if experiment == "C" else []),
+        global_shap=(svc.load_global_shap(experiment, TABLES_DIR)
+                     if experiment in ("C", "D") else []),
+        calibration=[r for r in svc.load_calibration_summary(TABLES_DIR) if r.get("experiment") == tag],
+        thresholds=[r for r in svc.load_threshold_analysis(TABLES_DIR) if r.get("experiment") == tag],
+        error_breakdown=[r for r in svc.load_error_breakdown(TABLES_DIR) if r.get("experiment") == tag],
+        extended_metrics=[r for r in svc.table_records(TABLES_DIR, "protocols_extended_metrics.csv")
+                          if r.get("experiment") == tag],
         metadata=load_model_metadata(tag),
     )
 
@@ -217,6 +224,12 @@ def limits():
         subgroups=svc.SUBGROUPS_DOC,
         baselines=svc.BASELINES_DOC,
         dataset=svc.DATASET_INFO,
+        domain_leakage=svc.load_domain_leakage_audit(TABLES_DIR),
+        ablation=svc.load_ablation_results(TABLES_DIR),
+        url_sensitivity=svc.load_url_sensitivity(TABLES_DIR),
+        g2_detailed=svc.load_g2_detailed(TABLES_DIR),
+        domain_gen=svc.load_domain_generalization_splits(TABLES_DIR),
+        has_robustness_fig=(FIGURES_DIR / "bias_robustness_comparison.png").is_file(),
     )
 
 
@@ -241,7 +254,14 @@ def eda():
 def statistics():
     """Volet 3 du barème académique : Validation statistique (>= 4 tests formels)."""
     tests_list = svc.load_statistical_tests(TABLES_DIR)
-    return render_template("statistics.html", tests=tests_list)
+    stats_summary = svc.summarize_statistical_tests(tests_list)
+    host_sensitivity = svc.load_host_stat_sensitivity(TABLES_DIR)
+    return render_template(
+        "statistics.html",
+        tests=tests_list,
+        stats_summary=stats_summary,
+        host_sensitivity=host_sensitivity,
+    )
 
 
 # ── Volet 4 : Benchmark & Inférence par lot ──────────────────────────────────
@@ -250,11 +270,20 @@ def benchmark():
     """Volet 4 du barème académique : Benchmark de modèles et inférence par lot CSV."""
     import io
     import pandas as pd
-    benchmarks = svc.load_model_benchmarks(TABLES_DIR)
+    benchmarks = svc.load_model_benchmarks(TABLES_DIR, experiment="C")
+    benchmarks_d = svc.load_model_benchmarks(TABLES_DIR, experiment="D")
+    calibration = svc.load_calibration_summary(TABLES_DIR)
+    thresholds = svc.load_threshold_analysis(TABLES_DIR)
     batch_results = None
     batch_error = None
+    batch_exp = "C"
+    batch_model_type = "random_forest"
 
     if request.method == "POST":
+        raw_exp = str(request.form.get("experiment", "C")).strip().upper()
+        batch_exp = raw_exp if raw_exp in svc.PREDICTABLE else "C"
+        raw_m = str(request.form.get("model_type", "random_forest")).strip().lower()
+        batch_model_type = raw_m if raw_m in ("random_forest", "hist_gradient_boosting") else "random_forest"
         file = request.files.get("csv_file")
         if not file or not file.filename:
             batch_error = "Veuillez sélectionner un fichier CSV valide."
@@ -271,9 +300,10 @@ def benchmark():
                     batch_error = "Le fichier CSV fourni est vide."
                 else:
                     try:
-                        batch_results = svc.process_batch_inference_csv(
-                            df_upload, experiment="C", max_rows=svc.MAX_BATCH_ROWS
-                        )
+                        kw_batch = {"experiment": batch_exp, "max_rows": svc.MAX_BATCH_ROWS}
+                        if batch_model_type != "random_forest":
+                            kw_batch["model_type"] = batch_model_type
+                        batch_results = svc.process_batch_inference_csv(df_upload, **kw_batch)
                     except ValueError as exc:
                         batch_error = str(exc)
                     except Exception:
@@ -283,6 +313,10 @@ def benchmark():
     return render_template(
         "benchmark.html",
         benchmarks=benchmarks,
+        benchmarks_d=benchmarks_d,
+        calibration=calibration,
+        thresholds=thresholds,
+        selected_batch_exp=batch_exp,
         batch_results=batch_results,
         batch_error=batch_error,
     )
@@ -376,6 +410,11 @@ def api_predict():
         return _error("Module de prédiction indisponible (src/predict.py introuvable).", 503)
 
     kwargs = {"experiment": experiment}
+    model_type = str(data.get("model_type") or "random_forest").strip().lower()
+    if model_type not in ("random_forest", "rf", "hist_gradient_boosting", "hgb"):
+        return _error(f"Type de modèle inconnu : {model_type!r}.", 400)
+    if "model_type" in inspect.signature(predict_url).parameters:
+        kwargs["model_type"] = model_type
     if threshold is not None:
         kw = _threshold_kwarg(predict_url)
         if kw is None:
@@ -386,6 +425,8 @@ def api_predict():
         result = predict_url(url, **kwargs)
     except InvalidURLError as exc:
         return _error(f"URL invalide : {exc}", 400)
+    except ValueError as exc:
+        return _error(str(exc), 400)
     except FileNotFoundError:
         log.exception("Modèle introuvable pour l'expérience %s", experiment)
         return _error(f"Modèle de l'expérience {experiment} introuvable : entraînez-le avec "
@@ -443,8 +484,12 @@ def api_explain():
             allowed=list(svc.PREDICTABLE)
         )
 
+    model_type = str(data.get("model_type") or "random_forest").strip().lower()
+    if model_type not in ("random_forest", "rf", "hist_gradient_boosting", "hgb"):
+        return _error(f"Type de modèle inconnu : {model_type!r}.", 400)
+
     try:
-        result = svc.explain_url_service(url, experiment=experiment)
+        result = svc.explain_url_service(url, experiment=experiment, model_type=model_type)
     except Exception as exc:
         from src.predict import InvalidURLError
         if isinstance(exc, (InvalidURLError, ValueError)):
@@ -457,6 +502,16 @@ def api_explain():
             return _error(f"Erreur interne lors de l'explication : {exc}", 500)
 
     return jsonify(svc.to_jsonable(result)), 200
+
+
+@app.route("/api/explain/global/<experiment>")
+def api_explain_global(experiment="C"):
+    """Retourne l'importance globale TreeSHAP pré-calculée pour l'expérience C ou D."""
+    exp_u = str(experiment).upper()
+    if exp_u not in svc.PREDICTABLE:
+        return _error(f"Expérience non supportée : {experiment!r}.", 400, allowed=list(svc.PREDICTABLE))
+    rows = svc.load_global_shap(exp_u, TABLES_DIR)
+    return jsonify(svc.to_jsonable({"success": True, "experiment": exp_u, "features": rows})), 200
 
 
 @app.route("/api/experiments")
@@ -480,6 +535,12 @@ def health():
     _, sources = get_experiments()
     return jsonify(svc.to_jsonable({"status": "ok", "artifacts": status,
                                     "metrics_source": sources}))
+
+
+@app.route("/favicon.ico")
+def favicon():
+    """Évite un 404 navigateur sur /favicon.ico."""
+    return ("", 204)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

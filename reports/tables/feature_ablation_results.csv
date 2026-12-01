@@ -1,0 +1,8 @@
+variant,n_features,description,global_pr_auc,global_roc_auc,global_f1,global_precision,global_recall,global_fp,global_fn,g1_pr_auc,g1_f1,g2_pr_auc,g2_roc_auc,g2_f1,g2_fp,g2_fn
+C_full_18 (RF),18,Modèle C complet (18 variables URL_ONLY),0.997916,0.99739,0.993675,0.996903,0.990467,61,189,0.842645,0.838992,0.552195,0.851748,0.608,61,86
+C_full_18 (HistGB),18,Modèle C complet (HistGradientBoosting GridSearchCV),0.998236,0.997834,0.994128,0.997663,0.990618,46,186,0.849737,0.849162,0.585168,0.857705,0.621849,46,89
+C_no_IsHTTPS_17 (RF),17,Ablation du protocole IsHTTPS (17 variables),0.995691,0.9956,0.985442,0.992833,0.97816,140,433,0.818243,0.779559,0.469047,0.825068,0.521739,140,80
+C_no_prefix_len_14 (RF),14,"Sans IsHTTPS, URLLength, NoOfLettersInURL, LetterRatioInURL (14 vars)",0.874485,0.858094,0.7768,0.937019,0.663371,884,6674,0.540399,0.342927,0.240275,0.756948,0.142245,884,117
+C_lexical_ratios_10 (RF),10,"Uniquement structure & ratios (sans longueurs brutes ni IsHTTPS, 10 vars)",0.815529,0.824487,0.743648,0.903621,0.631797,1336,7300,0.47254,0.270244,0.192844,0.703543,0.109538,1336,111
+D_host_only_10 (RF),10,Modèle D HOST_ONLY (10 variables du nom d'hôte normalisé),0.858522,0.847339,0.740432,0.884467,0.63674,1649,7202,0.272682,0.159061,0.225372,0.765737,0.094796,1649,108
+PrefixRule_heuristic,1,Règle triviale : phishing=1 si URL ne débute pas par https://www.,0.986349,0.988172,0.988031,1.0,0.976344,0,469,0.017042,0.0,0.007339,0.5,0.0,0,200

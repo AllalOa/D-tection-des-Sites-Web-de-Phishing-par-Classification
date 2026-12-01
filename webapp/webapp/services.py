@@ -409,16 +409,28 @@ def load_quality_control(tables_dir: Path | None = None) -> dict:
 
     feature_families = [
         {"family": "URL_ONLY", "count": 18, "description": "Descripteurs calculés uniquement depuis la chaîne d'URL brute (URLLength, IsDomainIP, etc.)", "network_free": True},
-        {"family": "PAGE / HTML", "count": 32, "description": "Descripteurs du contenu DOM / page web téléchargée (LineOfCode, HasPasswordField, etc.)", "network_free": False},
+        {"family": "PAGE / HTML", "count": 26, "description": "Descripteurs du contenu DOM / page web téléchargée (LineOfCode, HasPasswordField, etc.)", "network_free": False},
         {"family": "DERIVED", "count": 6, "description": "Variables calculées ou scores de similarité (URLSimilarityIndex, etc.)", "network_free": False},
         {"family": "METADATA & TARGET", "count": 6, "description": "Identifiants, URL, domaine, hôte, TLD et variable cible binaire", "network_free": True},
     ]
+
+    outliers_summary = table_records(tables_dir, "data_quality_outliers.csv")
+    consistency_audit = table_records(tables_dir, "feature_consistency_audit.csv")
+    collinearity_pairs = table_records(tables_dir, "feature_collinearity_pairs.csv")
+    consistency_counts = {}
+    for row in consistency_audit:
+        st = row.get("source_status", "AUTRE")
+        consistency_counts[st] = consistency_counts.get(st, 0) + 1
 
     return {
         "dataset_info": DATASET_INFO,
         "duplicates": duplicates,
         "missing_records": missing_records,
         "feature_families": feature_families,
+        "outliers_summary": outliers_summary,
+        "consistency_audit": consistency_audit,
+        "consistency_counts": consistency_counts,
+        "collinearity_pairs": collinearity_pairs,
     }
 
 
@@ -430,31 +442,66 @@ def load_statistical_tests(tables_dir: Path | None = None) -> list[dict]:
         tests_csv = tables_dir / "formal_statistical_tests.csv"
     if tests_csv.exists():
         df = pd.read_csv(tests_csv)
-        return df.to_dict(orient="records")
+        return to_jsonable(df.to_dict(orient="records"))
     return []
 
 
+def summarize_statistical_tests(tests_list: list[dict]) -> dict:
+    """Résumé quantitatif des tests statistiques (corrections FWER/FDR et familles)."""
+    total = len(tests_list)
+    sig_bonf = sum(
+        1 for t in tests_list
+        if str(t.get("significant_bonf", "")).lower() in ("true", "oui", "1")
+    )
+    sig_bh = sum(
+        1 for t in tests_list
+        if str(t.get("significant_bh_fdr", t.get("significant_005", ""))).lower() in ("true", "oui", "1")
+    )
+    families: dict[str, int] = {}
+    for t in tests_list:
+        fam = str(t.get("test_type", "Autre")).split("(")[0].strip()
+        families[fam] = families.get(fam, 0) + 1
+    return {
+        "total": total,
+        "significant_bonf": sig_bonf,
+        "significant_bh_fdr": sig_bh,
+        "families": families,
+    }
+
+
 def load_eda_figures(figures_dir: Path | None = None) -> list[dict]:
-    """Retourne la liste commentée des ≥ 10 figures pour le volet 2 : EDA Interactive."""
+    """Retourne la liste commentée des figures EDA, modélisation et SHAP disponibles."""
     figures_dir = Path(figures_dir) if figures_dir else DEFAULT_FIGURES_DIR
     catalog = [
         {
             "filename": "phase4_class_distribution.png",
             "title": "Figure 1 : Équilibre des classes",
             "category": "Univarié",
-            "desc": "Proportion des sites Phishing (42.71%) vs Légitime (57.29%) dans PhiUSIIL (235 370 URLs dédoublonnées)."
+            "desc": "Proportion des sites Phishing (42,71 %) vs Légitime (57,29 %) dans PhiUSIIL (235 370 URLs dédoublonnées)."
         },
         {
             "filename": "phase4_numerical_distributions.png",
             "title": "Figure 2 : Distributions des descripteurs numériques",
             "category": "Univarié",
-            "desc": "Histogrammes et densités montrant l'asymétrie forte des variables de comptage."
+            "desc": "Histogrammes et densités montrant la forte asymétrie (skewness) des variables de comptage."
+        },
+        {
+            "filename": "eda_histograms_log1p.png",
+            "title": "Figure 2b : Densités log1p comparées (Phishing vs Légitime)",
+            "category": "Univarié",
+            "desc": "Distributions normalisées par log(1+x) sur les 6 variables clés URL et Page (données réelles)."
         },
         {
             "filename": "phase4_url_length_boxplot.png",
-            "title": "Figure 3 : Boxplot comparatif de la longueur d'URL",
+            "title": "Figure 3 : Boxplot comparatif de URLLength et DomainLength",
             "category": "Bivarié",
-            "desc": "Comparaison de URLLength et DomainLength entre sites légitimes et phishing."
+            "desc": "Comparaison sur les 235 370 URLs réelles (médianes URLLength : 26 légitime vs 34 phishing)."
+        },
+        {
+            "filename": "eda_host_features_comparison.png",
+            "title": "Figure 3b : Descripteurs d'hôte (Expérience D)",
+            "category": "Bivarié",
+            "desc": "Comparaison des 4 caractéristiques les plus discriminantes extraites du seul nom d'hôte."
         },
         {
             "filename": "phase4_top_tlds.png",
@@ -484,13 +531,13 @@ def load_eda_figures(figures_dir: Path | None = None) -> list[dict]:
             "filename": "phase4_prefix_bias.png",
             "title": "Figure 8 : Biais structurel du protocole (https://www.)",
             "category": "Biais & Limites",
-            "desc": "Démontre que 100% des sites légitimes de PhiUSIIL débutent par https://www., contre 2.4% des phishing."
+            "desc": "Démontre que 100 % des sites légitimes de PhiUSIIL débutent par https://www., contre 2,4 % des phishing."
         },
         {
             "filename": "phase4_page_features_bias.png",
-            "title": "Figure 9 : Biais des variables de page HTML",
+            "title": "Figure 9 : Biais des variables de page HTML (sites morts / vides)",
             "category": "Biais & Limites",
-            "desc": "Effet de l'écrasement des variables de page à zéro lors du scraping d'URLs inactives."
+            "desc": "61,8 % des pages phishing ont LineOfCode <= 20 et 83,5 % ont NoOfImage = 0 (vs 0,0 % et 1,0 % légitimes)."
         },
         {
             "filename": "phase4_url_components_bias.png",
@@ -498,9 +545,32 @@ def load_eda_figures(figures_dir: Path | None = None) -> list[dict]:
             "category": "Structure",
             "desc": "Présence de chemin, de paramètres de requête et de fragments par classe."
         },
+        {
+            "filename": "calibration_curves_C_D.png",
+            "title": "Figure 11 : Courbes de calibration OOF (Platt & Isotonique)",
+            "category": "Modélisation & SHAP",
+            "desc": "Fiabilité probabiliste du champion RandomForest avant et après calibration OOF sur C et D."
+        },
+        {
+            "filename": "roc_pr_comparison_C_D.png",
+            "title": "Figure 12 : Comparaison multi-modèles ROC & Precision-Recall (C et D)",
+            "category": "Modélisation & SHAP",
+            "desc": "Courbes ROC et PR sur le jeu de test indépendant (RandomForest, HistGradientBoosting, ExtraTrees)."
+        },
+        {
+            "filename": "shap_global_importance_C_D.png",
+            "title": "Figure 13 : Importance globale TreeSHAP (Exp. C et D)",
+            "category": "Modélisation & SHAP",
+            "desc": "Contribution moyenne |φᵢ| mesurée par TreeExplainer sur le jeu de test."
+        },
+        {
+            "filename": "bias_robustness_comparison.png",
+            "title": "Figure 14 : Ablation, sensibilité syntaxique, G2 et multi-splits PSL",
+            "category": "Biais & Limites",
+            "desc": "Évaluation quantitative de la dépendance au préfixe https://www., sensibilité au slash final et variabilité sur 5 seeds."
+        },
     ]
 
-    # Vérifier l'existence physique de chaque image
     result = []
     for item in catalog:
         if (figures_dir / item["filename"]).exists():
@@ -509,22 +579,145 @@ def load_eda_figures(figures_dir: Path | None = None) -> list[dict]:
     return result
 
 
-def load_model_benchmarks(tables_dir: Path | None = None) -> list[dict]:
-    """Charge le benchmark multi-modèles (baseline vs ensembles)."""
-    return [
-        {"model": "RandomForest (Exp. C Retenu)", "type": "Ensemble (Bagging)", "f1": 0.9936, "pr_auc": 0.9979, "roc_auc": 0.9974, "precision": 0.9969, "recall": 0.9905, "cv_score": "0.9981 ± 0.0002", "latency_ms": 1.4, "status": "Champion Déployable"},
-        {"model": "XGBoost (Exp. C)", "type": "Gradient Boosting", "f1": 0.9944, "pr_auc": 0.9982, "roc_auc": 0.9978, "precision": 0.9965, "recall": 0.9923, "cv_score": "0.9983 ± 0.0001", "latency_ms": 0.8, "status": "Optimisé"},
-        {"model": "LightGBM (Exp. C)", "type": "Gradient Boosting", "f1": 0.9941, "pr_auc": 0.9981, "roc_auc": 0.9976, "precision": 0.9962, "recall": 0.9920, "cv_score": "0.9982 ± 0.0001", "latency_ms": 0.6, "status": "Optimisé"},
-        {"model": "CatBoost (Exp. C)", "type": "Gradient Boosting", "f1": 0.9942, "pr_auc": 0.9982, "roc_auc": 0.9977, "precision": 0.9964, "recall": 0.9921, "cv_score": "0.9983 ± 0.0001", "latency_ms": 1.1, "status": "Optimisé"},
-        {"model": "DecisionTree (CART)", "type": "Arbre individuel", "f1": 0.9850, "pr_auc": 0.9820, "roc_auc": 0.9845, "precision": 0.9840, "recall": 0.9860, "cv_score": "0.9830 ± 0.0012", "latency_ms": 0.3, "status": "Baseline Arbre"},
-        {"model": "LogisticRegression (L2)", "type": "Modèle Linéaire", "f1": 0.9520, "pr_auc": 0.9610, "roc_auc": 0.9630, "precision": 0.9480, "recall": 0.9560, "cv_score": "0.9590 ± 0.0025", "latency_ms": 0.2, "status": "Baseline Linéaire"},
-        {"model": "DecisionTree (depth=1 sur URLSimilarity)", "type": "Règle simple (Stump)", "f1": 0.9650, "pr_auc": 0.9600, "roc_auc": 0.9620, "precision": 0.9620, "recall": 0.9680, "cv_score": "0.9630 ± 0.0015", "latency_ms": 0.1, "status": "Règle Trivial"},
-        {"model": "DummyClassifier (Majorité)", "type": "Baseline Naïve", "f1": 0.0000, "pr_auc": 0.4229, "roc_auc": 0.5000, "precision": 0.0000, "recall": 0.0000, "cv_score": "0.4229 ± 0.0000", "latency_ms": 0.05, "status": "Référence Zéro"},
-    ]
+_MODEL_TYPES = {
+    "RandomForest": ("Ensemble (Bagging)", "Champion Déployable"),
+    "HistGradientBoosting": ("Gradient Boosting (Histogramme)", "GridSearchCV (K=5)"),
+    "ExtraTrees": ("Ensemble (Extremely Randomized Trees)", "GridSearchCV (K=5)"),
+    "DecisionTree": ("Arbre de décision (CART)", "Baseline Arbre"),
+    "LinearSVC": ("SVM Linéaire", "Baseline Linéaire"),
+    "SVC_RBF": ("SVM Noyau RBF (Sous-échantillon)", "Noyau Non-Linéaire"),
+    "LogisticRegression": ("Régression Logistique (L2)", "Baseline Linéaire"),
+    "KNN": ("k-Plus Proches Voisins (Sous-échantillon)", "Baseline Instance"),
+    "PrefixRule": ("Règle heuristique (https://www.)", "Règle Naïve Biais"),
+    "DummyClassifier": ("Classifieur Majoritaire", "Référence Zéro"),
+}
+
+
+def load_model_benchmarks(tables_dir: Path | None = None, experiment: str = "C") -> list[dict]:
+    """
+    Charge le benchmark réel multi-modèles depuis test_metrics_<exp>.csv,
+    cv_results_<exp>.csv et ml_benchmark_extended_C_D.csv (aucune valeur inventée).
+    """
+    tables_dir = Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR
+    tag = get_experiment_tag(experiment) if "get_experiment_tag" in globals() else experiment
+
+    df_test = read_table(tables_dir, f"test_metrics_{tag}.csv")
+    df_cv = read_table(tables_dir, f"cv_results_{tag}.csv")
+    df_ext = read_table(tables_dir, "ml_benchmark_extended_C_D.csv")
+
+    cv_map: dict[str, str] = {}
+    time_map: dict[str, float] = {}
+    if df_cv is not None and "model" in df_cv.columns:
+        for _, r in df_cv.iterrows():
+            m = str(r["model"]).strip()
+            mean = _num(r.get("average_precision_mean"))
+            std = _num(r.get("average_precision_std"))
+            if mean is not None:
+                cv_map[m] = f"{mean:.4f} ± {std:.4f}" if std is not None else f"{mean:.4f}"
+            elif _num(r.get("roc_auc_mean")) is not None:
+                cv_map[m] = f"ROC {_num(r.get('roc_auc_mean')):.4f}"
+            t_sec = _num(r.get("train_time_sec"))
+            if t_sec is not None:
+                time_map[m] = round(t_sec, 2)
+
+    ext_map: dict[str, dict] = {}
+    extra_rows: list[dict] = []
+    if df_ext is not None and "experiment" in df_ext.columns:
+        sub_ext = df_ext[df_ext["experiment"].astype(str) == tag]
+        for _, r in sub_ext.iterrows():
+            raw_name = str(r["model"]).strip()
+            if raw_name.startswith("RandomForest"):
+                ext_map["RandomForest"] = dict(r)
+            else:
+                extra_rows.append(dict(r))
+
+    rows: list[dict] = []
+    if df_test is not None and "model" in df_test.columns:
+        for _, r in df_test.iterrows():
+            m = str(r["model"]).strip()
+            tp, fp, tn, fn = (int(r[c]) for c in ("tp", "fp", "tn", "fn"))
+            total = tp + fp + tn + fn
+            acc = (tp + tn) / total if total else 0.0
+            cm = confusion_metrics(tp, fp, tn, fn)
+            pr_auc = _num(r.get("pr_auc")) or 0.0
+            roc_auc = _num(r.get("roc_auc")) or 0.0
+            m_type, status = _MODEL_TYPES.get(m, ("Modèle ML", "Évalué"))
+            ext_info = ext_map.get(m, {})
+            rows.append({
+                "model": f"{m} (Exp. {tag})" if m == "RandomForest" else m,
+                "raw_model": m,
+                "type": m_type,
+                "f1": round(cm["f1"], 4),
+                "pr_auc": round(pr_auc, 4),
+                "roc_auc": round(roc_auc, 4),
+                "precision": round(cm["precision"], 4),
+                "recall": round(cm["recall"], 4),
+                "accuracy": round(acc, 4),
+                "fpr": round(fp / (fp + tn), 5) if (fp + tn) else 0.0,
+                "fnr": round(fn / (fn + tp), 5) if (fn + tp) else 0.0,
+                "brier_score": round(float(ext_info["brier_score"]), 5) if ext_info.get("brier_score") is not None else None,
+                "cv_score": cv_map.get(m, "—"),
+                "latency_ms": round(float(ext_info["latency_1row_ms"]), 2) if ext_info.get("latency_1row_ms") is not None else "—",
+                "train_time_s": time_map.get(m, "—"),
+                "status": status,
+                "source": "csv",
+            })
+
+    for er in extra_rows:
+        raw_name = str(er["model"]).strip()
+        base_key = raw_name.split(" ")[0]
+        m_type, status = _MODEL_TYPES.get(base_key, ("Gradient Boosting / Ensemble", "GridSearchCV (K=5)"))
+        cv_ap = _num(er.get("cv_ap_mean"))
+        rows.append({
+            "model": raw_name,
+            "raw_model": raw_name,
+            "type": m_type,
+            "f1": round(float(er.get("f1", 0.0)), 4),
+            "pr_auc": round(float(er.get("pr_auc", 0.0)), 4),
+            "roc_auc": round(float(er.get("roc_auc", 0.0)), 4),
+            "precision": round(float(er.get("precision", 0.0)), 4),
+            "recall": round(float(er.get("recall", 0.0)), 4),
+            "accuracy": round(float(er.get("accuracy", 0.0)), 4),
+            "fpr": round(float(er.get("fpr", 0.0)), 5),
+            "fnr": round(float(er.get("fnr", 0.0)), 5),
+            "brier_score": round(float(er["brier_score"]), 5) if _num(er.get("brier_score")) is not None else None,
+            "cv_score": f"{cv_ap:.4f}" if cv_ap is not None else "—",
+            "latency_ms": round(float(er["latency_1row_ms"]), 2) if _num(er.get("latency_1row_ms")) is not None else "—",
+            "train_time_s": round(float(er["train_time_s"]), 1) if _num(er.get("train_time_s")) is not None else "—",
+            "status": status,
+            "source": "csv_extended",
+        })
+
+    if not rows:
+        exp_doc = _FALLBACK_EXPERIMENTS.get(tag, _FALLBACK_EXPERIMENTS["C"])
+        m = exp_doc["metrics"]
+        cm = confusion_metrics(m["tp"], m["fp"], m["tn"], m["fn"])
+        rows.append({
+            "model": f"RandomForest (Exp. {tag} — Repli doc)",
+            "raw_model": "RandomForest",
+            "type": "Ensemble (Bagging)",
+            "f1": round(cm["f1"], 4),
+            "pr_auc": round(m["pr_auc"], 4),
+            "roc_auc": round(m["roc_auc"], 4),
+            "precision": round(cm["precision"], 4),
+            "recall": round(cm["recall"], 4),
+            "accuracy": round((m["tp"] + m["tn"]) / TEST_SIZE, 4),
+            "brier_score": None,
+            "cv_score": exp_doc["cv_ap"],
+            "latency_ms": "—",
+            "status": "Champion Déployable",
+            "source": "documentation",
+        })
+
+    rows.sort(key=lambda x: (x["pr_auc"], x["f1"]), reverse=True)
+    return to_jsonable(rows)
 
 
 def process_batch_inference_csv(
-    df_in: pd.DataFrame, experiment: str = "C", max_rows: int = MAX_BATCH_ROWS
+    df_in: pd.DataFrame,
+    experiment: str = "C",
+    max_rows: int = MAX_BATCH_ROWS,
+    model_type: str = "random_forest",
 ) -> dict:
     """Traite un fichier CSV d'URLs pour le volet Inférence par lot."""
     if max_rows < 1:
@@ -556,9 +749,14 @@ def process_batch_inference_csv(
     n_phishing = 0
     n_legit = 0
 
+    import inspect
+    _pred_params = inspect.signature(predict_url).parameters
     for url in urls_to_process:
         try:
-            res = predict_url(url, experiment=experiment)
+            kw = {"experiment": experiment}
+            if "model_type" in _pred_params:
+                kw["model_type"] = model_type
+            res = predict_url(url, **kw)
             is_phish = res.get("predicted_class", 0) == 1
             if is_phish:
                 n_phishing += 1
@@ -566,22 +764,27 @@ def process_batch_inference_csv(
                 n_legit += 1
             records.append({
                 "url": url,
+                "experiment": experiment,
                 "verdict": "PHISHING" if is_phish else "LEGITIME",
                 "score": round(float(res.get("model_score", 0.0)), 4),
                 "is_phishing": is_phish,
+                "subgroup": url_subgroup(url) or "—",
                 "warnings": ", ".join(res.get("warnings", [])) or "Aucun",
             })
         except InvalidURLError:
             records.append({
                 "url": url,
+                "experiment": experiment,
                 "verdict": "ERREUR",
                 "score": 0.0,
                 "is_phishing": False,
+                "subgroup": "—",
                 "warnings": "URL invalide.",
             })
 
     total = len(records)
     return {
+        "experiment": experiment,
         "url_column_used": target_col,
         "total_processed": total,
         "n_phishing": n_phishing,
@@ -591,11 +794,72 @@ def process_batch_inference_csv(
     }
 
 
+def load_calibration_summary(tables_dir: Path | None = None) -> list[dict]:
+    """Charge le bilan de calibration OOF (Raw, Platt, Isotonique) pour C et D."""
+    tables_dir = Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR
+    return table_records(tables_dir, "calibration_summary_C_D.csv")
+
+
+def load_threshold_analysis(tables_dir: Path | None = None) -> list[dict]:
+    """Charge l'analyse des politiques de seuillage sélectionnées sur OOF (C et D)."""
+    tables_dir = Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR
+    return table_records(tables_dir, "threshold_oof_analysis_C_D.csv")
+
+
+def load_domain_leakage_audit(tables_dir: Path | None = None) -> list[dict]:
+    """Charge l'audit de sensibilité de séparation Host vs Domaine Enregistrable (PSL)."""
+    tables_dir = Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR
+    return table_records(tables_dir, "domain_leakage_audit.csv")
+
+
+def load_error_breakdown(tables_dir: Path | None = None) -> list[dict]:
+    """Charge la ventilation structurelle des faux positifs et faux négatifs (C et D)."""
+    tables_dir = Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR
+    return table_records(tables_dir, "error_breakdown_C_D.csv")
+
+
+def load_global_shap(experiment: str = "C", tables_dir: Path | None = None) -> list[dict]:
+    """Charge l'importance globale TreeSHAP pré-calculée pour C ou D."""
+    tables_dir = Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR
+    tag = "D" if str(experiment).upper() == "D" else "C"
+    return table_records(tables_dir, f"shap_global_importance_{tag}.csv")
+
+
+def load_ablation_results(tables_dir: Path | None = None) -> list[dict]:
+    """Charge les résultats d'ablation des caractéristiques."""
+    return table_records(Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR, "feature_ablation_results.csv")
+
+
+def load_url_sensitivity(tables_dir: Path | None = None) -> list[dict]:
+    """Charge les résultats des tests synthétiques de sensibilité URL."""
+    return table_records(Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR, "url_sensitivity_results.csv")
+
+
+def load_g2_detailed(tables_dir: Path | None = None) -> list[dict]:
+    """Charge l'évaluation comparative détaillée sur le sous-groupe nu G2."""
+    return table_records(Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR, "subgroup_g2_detailed.csv")
+
+
+def load_domain_generalization_splits(tables_dir: Path | None = None) -> list[dict]:
+    """Charge l'audit multi-splits Host vs RegistrableDomain_PSL (5 seeds)."""
+    return table_records(Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR, "domain_generalization_splits.csv")
+
+
+def load_calibration_independent(tables_dir: Path | None = None) -> list[dict]:
+    """Charge l'évaluation indépendante de calibration OOF holdout vs Test."""
+    return table_records(Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR, "calibration_independent_check.csv")
+
+
+def load_host_stat_sensitivity(tables_dir: Path | None = None) -> list[dict]:
+    """Charge la comparaison statistique corpus complet vs 1 observation par Host."""
+    return table_records(Path(tables_dir) if tables_dir else DEFAULT_TABLES_DIR, "statistical_host_sensitivity.csv")
+
+
 # ══════════════════════════════════════════════════════════════════════════════
-#  Explicabilité Locale SHAP (TreeExplainer) — Membre IASD15
+#  Explicabilité Locale SHAP (TreeExplainer) — PROJ-IASD01
 # ══════════════════════════════════════════════════════════════════════════════
 
-def explain_url_service(url: str, experiment: str = "C") -> dict:
+def explain_url_service(url: str, experiment: str = "C", model_type: str = "random_forest") -> dict:
     """
     Fournit l'explicabilité locale SHAP (TreeExplainer) pour une URL.
     Importe src.explain à la demande pour que l'app démarre même si shap manque.
@@ -605,7 +869,7 @@ def explain_url_service(url: str, experiment: str = "C") -> dict:
     except ImportError as exc:
         raise RuntimeError(f"Module d'explicabilité SHAP indisponible : {exc}") from exc
 
-    explainer = get_explainer(experiment=experiment)
+    explainer = get_explainer(experiment=experiment, model_type=model_type)
     explanation = explainer.explain(url)
     plot_b64 = explainer.generate_waterfall_plot_base64(url)
     explanation["plot_base64"] = plot_b64

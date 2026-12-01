@@ -87,8 +87,8 @@ def extract_host(url: str) -> str:
     # 5. Minuscules
     host = host.lower()
 
-    # 6. Retirer "www." initial (répété si nécessaire ex: www.www. -> hors www initial)
-    while host.startswith("www."):
+    # 6. Retirer un éventuel préfixe "www." initial (un seul niveau pour préserver l'intégrité du split)
+    if host.startswith("www."):
         host = host[4:]
 
     # 7. Retirer le point final éventuel

@@ -1,0 +1,5 @@
+experiment,error_type,count,https_www_or_www_count,https_www_or_www_pct,has_nonempty_path_count,mean_model_score,median_model_score,top_3_tlds
+C,FP (faux alarme),62,62,100.0,0,0.7141,0.6822,".com (26), .org (7), .uk (5)"
+C,FN (phishing manqué),189,86,45.5,0,0.0932,0.0164,".com (82), .co (32), .app (7)"
+D,FP (faux alarme),1649,1649,100.0,0,0.6433,0.5883,".com (323), .de (121), .info (118)"
+D,FN (phishing manqué),7202,4949,68.72,0,0.2483,0.2173,".com (3768), .net (312), .io (268)"

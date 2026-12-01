@@ -1,6 +1,6 @@
 # SIAD19 — PHASE 2 : RAPPORT D'AUDIT D'ARCHITECTURE ET EXTENSION DE RECHERCHE PERSONNELLE
 
-**Auteur :** Fateh (@fateh1818 / Git : `fateh` / `yomyname50@gmail.com` — Membre 4)  
+**Auteur :** SIAD19 (Membre 4 — PROJ-IASD01)  
 **Projet :** PROJ-IASD01 — Détection des Sites Web de Phishing par Classification  
 **Date d'audit :** 23 novembre 2026  
 **Périmètre :** Modules contributifs (`src/url_features.py`, `src/predict.py`, `src/host_features.py`, `docs/EXPERIMENT_C_PROTOCOL.md`, commit `2a14c02`), pipeline d'entraînement/évaluation, application Flask V2 et opportunités d'extension scientifique autonome.  
@@ -10,7 +10,7 @@
 
 ## 1. Analyse des Contributions Existantes
 
-Les contributions de Fateh constituent le socle opérationnel et déployable du projet PROJ-IASD01, axé sur l'inférence autonome à faible latence sans accès réseau.
+Les contributions de SIAD19 constituent le socle opérationnel et déployable du projet PROJ-IASD01, axé sur l'inférence autonome à faible latence sans accès réseau.
 
 ### 1.1. `src/url_features.py` (Calcul des 18 caractéristiques URL_ONLY)
 * **Rôle opérationnel :** Extraction déterministe hors ligne de 18 caractéristiques lexicales à partir de la chaîne d'URL brute (`URLLength`, `DomainLength`, `IsDomainIP`, `TLDLength`, `NoOfSubDomain`, `HasObfuscation`, `NoOfObfuscatedChar`, `ObfuscationRatio`, `NoOfLettersInURL`, `LetterRatioInURL`, `NoOfDegitsInURL`, `DegitRatioInURL`, `NoOfEqualsInURL`, `NoOfQMarkInURL`, `NoOfAmpersandInURL`, `NoOfOtherSpecialCharsInURL`, `SpacialCharRatioInURL`, `IsHTTPS`).
@@ -102,7 +102,7 @@ Les contributions de Fateh constituent le socle opérationnel et déployable du 
 
 ## 4. Audit des Tests et Lacunes Identifiées (Missing Tests)
 
-Le dépôt compte 258 tests unitaires validés (cf. `reports/pytest_phase9.txt`). Néanmoins, l'audit approfondi révèle d'importantes lacunes de couverture sur le périmètre de Fateh :
+Le dépôt compte 258 tests unitaires validés (cf. `reports/pytest_phase9.txt`). Néanmoins, l'audit approfondi révèle d'importantes lacunes de couverture sur le périmètre de SIAD19 :
 
 ### 4.1. Tests actuels de `test_url_features.py` (14 tests) et `test_predict.py` (14 tests)
 * Les tests actuels ne valident que des cas nominaux simples (`https://www.example.com`, `http://192.168.1.1`).
@@ -148,7 +148,7 @@ Le dépôt compte 258 tests unitaires validés (cf. `reports/pytest_phase9.txt`)
 
 ## 6. Compatibilité avec l'Application Flask V2 (`webapp/`)
 
-L'application Flask V2 (PhishGuard) consomme directement les modules de Fateh via `webapp/app.py` et `webapp/services.py` :
+L'application Flask V2 (PhishGuard) consomme directement les modules de SIAD19 via `webapp/app.py` et `webapp/services.py` :
 
 1. **Point d'intégration :**
    - `load_predictor()` dans `webapp/app.py` (lignes 230-234) importe dynamiquement `from src.predict import InvalidURLError, predict_url`.
@@ -163,7 +163,7 @@ L'application Flask V2 (PhishGuard) consomme directement les modules de Fateh vi
 
 ## 7. Modules Indépendants Proposés (Nouvelles Opportunités de Contribution)
 
-Afin d'étendre les contributions existantes de Fateh sans impacter les fichiers partagés de l'équipe, une architecture modulaire et autonome est proposée sous un sous-paquet dédié (ex: `src/advanced_models/` ou `src/research/`) :
+Afin d'étendre les contributions existantes de SIAD19 sans impacter les fichiers partagés de l'équipe, une architecture modulaire et autonome est proposée sous un sous-paquet dédié (ex: `src/advanced_models/` ou `src/research/`) :
 
 ```
 src/research/
@@ -220,10 +220,10 @@ Expériences historiques (Équipe - Intactes) :
   Exp. A       : 50 vars CSV (Full) ── RandomForest
   Exp. B       : 44 vars CSV (Sans DERIVED) ── RandomForest
   Exp. B'      : 38 vars CSV (Purifié sans TLD) ── RandomForest
-  Exp. C       : 18 vars URL_ONLY (Fateh) ── RandomForest
-  Exp. D       : 10 vars HOST_ONLY (Fateh) ── RandomForest
+  Exp. C       : 18 vars URL_ONLY (SIAD19) ── RandomForest
+  Exp. D       : 10 vars HOST_ONLY (SIAD19) ── RandomForest
 
-Nouvelles pistes d'extension autonome (Fateh Phase 2) :
+Nouvelles pistes d'extension autonome (SIAD19 Phase 2) :
   Exp. C-XGB   : 18 vars URL_ONLY ── XGBoost (optimisé Optuna/CV)
   Exp. C-LGBM  : 18 vars URL_ONLY ── LightGBM
   Exp. C-Cat   : 18 vars URL_ONLY ── CatBoost Classifier

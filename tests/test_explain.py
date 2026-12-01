@@ -1,6 +1,6 @@
 """
-tests/test_explain.py — Tests unitaires de l'explicabilité locale SHAP.
-Auteur : Mohamed Makhloufi (IASD15 / @mohamedmakhloufi2004)
+tests/test_explain.py — Tests unitaires de l'explicabilité locale et globale SHAP.
+Équipe : PROJ-IASD01 (IASD15 / SIAD14)
 Projet : PROJ-IASD01 — Détection des sites de phishing par classification
 """
 
@@ -132,6 +132,67 @@ class TestInputValidationAndPerformance:
         assert res_corrupted["success"] is True
         assert res_corrupted["additivity_valid"] is True
         assert res_corrupted["additivity_error"] < 1e-4
+        assert set(res_corrupted["fallback_features_used"]) >= {"URLLength", "NoOfSubDomain"}
+
+
+class TestAlignmentCalibrationAndGlobal:
+    def test_transformed_feature_alignment_not_scrambled(self, explainer_c):
+        """Vérifie que les noms transformés du ColumnTransformer correspondent exactement aux descripteurs."""
+        assert set(explainer_c.transformed_feature_names) == set(explainer_c.feature_names)
+        assert len(explainer_c.transformed_feature_names) == len(explainer_c.feature_names)
+        # Vérifie que IsHTTPS change bien la contribution d'IsHTTPS et pas celle d'une autre colonne par permutation
+        res_http = explainer_c.explain("http://www.example.org/login")
+        res_https = explainer_c.explain("https://www.example.org/login")
+        assert res_http["feature_order_verified"] is True
+        assert res_http["contributions"]["IsHTTPS"] > res_https["contributions"]["IsHTTPS"]
+
+    def test_schemeless_url_supported_in_exp_d(self):
+        """L'expérience D (Host-only) accepte les noms d'hôtes sans schéma explicite."""
+        exp_d = get_explainer("D")
+        res = exp_d.explain("secure-banking-alert.xyz")
+        assert res["success"] is True
+        assert res["experiment"] == "D"
+        assert res["additivity_valid"] is True
+        assert res["additivity_error"] < 1e-4
+
+    def test_risk_summary_and_interpretations_present(self, explainer_c):
+        res = explainer_c.explain("https://www.google.com/")
+        assert "raw_model_score" in res
+        assert "risk_level" in res
+        assert res["risk_level"] in ("Faible", "Modéré", "Élevé", "Critique")
+        assert isinstance(res["human_summary"], str) and len(res["human_summary"]) > 20
+        assert res["fallback_features_used"] == []
+        for factor in res["top_phishing_factors"] + res["top_legitimate_factors"]:
+            assert "interpretation" in factor and factor["interpretation"]
+
+    def test_explain_global_df(self, explainer_c):
+        import pandas as pd
+        from src.url_features import compute_url_features
+
+        urls = [
+            "https://www.google.com/",
+            "http://192.168.1.1/login.php",
+            "https://www.wikipedia.org/wiki/Data_mining",
+            "http://secure-verify-account.xyz/auth?id=123",
+        ]
+        rows = [compute_url_features(u) for u in urls]
+        df_in = pd.DataFrame(rows)[explainer_c.feature_names]
+        df_imp = explainer_c.explain_global_df(df_in, max_samples=4)
+        assert len(df_imp) == len(explainer_c.feature_names)
+        assert df_imp["mean_abs_shap"].is_monotonic_decreasing
+        assert (df_imp["mean_abs_shap"] >= 0).all()
+
+    def test_non_tree_classifier_raises_clear_error(self, tmp_path):
+        import joblib
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+        import numpy as np
+
+        pipe = Pipeline([("classifier", LogisticRegression().fit(np.array([[0, 1], [1, 0]]), [0, 1]))])
+        bad_model = tmp_path / "lr_model.joblib"
+        joblib.dump(pipe, bad_model)
+        with pytest.raises(RuntimeError, match="compatible TreeExplainer"):
+            PhishExplainer(experiment="C", model_path=bad_model)
 
 
 class TestVisualizationAndHelper:
@@ -149,3 +210,17 @@ class TestVisualizationAndHelper:
         assert res["verdict"] in ("phishing", "legitime")
         assert 0.0 <= res["predicted_proba"] <= 1.0
         assert "contributions" in res
+
+    @pytest.mark.parametrize("exp", ["C", "D"])
+    def test_hgb_tree_shap_log_odds_additivity(self, exp):
+        """Vérifie TreeSHAP en espace log-odds sur HistGradientBoosting (C et D) + Waterfall."""
+        target = "https://www.python.org" if exp == "C" else "secure-banking-alert.xyz"
+        expl = get_explainer(experiment=exp, model_type="hist_gradient_boosting")
+        res = expl.explain(target)
+        assert res["success"] is True
+        assert res["shap_space"] == "log_odds"
+        assert res["additivity_valid"] is True
+        assert res["additivity_error"] < 1e-4
+        assert res["calibrated_risk"] is not None
+        b64 = expl.generate_waterfall_plot_base64(target)
+        assert b64.startswith("data:image/png;base64,")

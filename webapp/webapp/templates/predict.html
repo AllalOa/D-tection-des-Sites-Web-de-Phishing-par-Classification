@@ -31,8 +31,8 @@
                 </div>
 
                 <div class="row g-3 mb-3">
-                    <div class="col-md-7">
-                        <label for="expSelect" class="form-label fw-bold"><i class="bi bi-flask me-1"></i>Modèle (expérience)</label>
+                    <div class="col-md-5">
+                        <label for="expSelect" class="form-label fw-bold"><i class="bi bi-flask me-1"></i>Protocole (expérience)</label>
                         <select class="form-select" id="expSelect" aria-describedby="expHelp">
                             {% for key in exp_order if experiments[key].predictable %}
                             <option value="{{ key }}" {% if key == default_experiment %}selected{% endif %}>
@@ -45,15 +45,23 @@
                             {% endfor %}
                             </optgroup>
                         </select>
-                        <div class="form-text" id="expHelp">A, B et B′ exigent des variables de page (LineOfCode, HasPasswordField…) que l'on ne peut pas déduire de l'URL.</div>
+                        <div class="form-text" id="expHelp">A, B, B′ exigent les variables de page HTML.</div>
                     </div>
-                    <div class="col-md-5">
-                        <label for="thrSelect" class="form-label fw-bold"><i class="bi bi-sliders me-1"></i>Seuil de décision</label>
+                    <div class="col-md-4">
+                        <label for="modelTypeSelect" class="form-label fw-bold"><i class="bi bi-cpu me-1"></i>Algorithme</label>
+                        <select class="form-select" id="modelTypeSelect">
+                            <option value="random_forest" selected>RandomForest (Champion gelé)</option>
+                            <option value="hist_gradient_boosting">HistGradientBoosting (GridSearchCV · 5,6 ms)</option>
+                        </select>
+                        <div class="form-text">RandomForest est la référence gelée ; HistGB offre 19× moins de latence.</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="thrSelect" class="form-label fw-bold"><i class="bi bi-sliders me-1"></i>Seuil</label>
                         <select class="form-select" id="thrSelect" aria-describedby="thrHelp">
                             <option value="" selected>Standard (0,5)</option>
                             <option value="high_precision" disabled>Haute précision ({{ '%.4f' | format(high_precision) }})</option>
                         </select>
-                        <div class="form-text" id="thrHelp">« Haute précision » n'est documenté que pour l'expérience D.</div>
+                        <div class="form-text" id="thrHelp">Haute précision : D/RF uniquement.</div>
                     </div>
                 </div>
 
@@ -104,13 +112,13 @@
                         </table>
                     </div>
 
-                    <!-- ── Volet Explicabilité Locale TreeSHAP (Membre IASD15 : mohamedmakhloufi2004) ── -->
+                    <!-- ── Volet Explicabilité Locale TreeSHAP (PROJ-IASD01 — IASD15 / SIAD14) ── -->
                     <div id="shapArea" class="card border border-primary border-opacity-30 bg-dark p-3 mt-4 text-start shadow-sm">
                         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                             <h5 class="mb-0 text-primary fw-bold">
                                 <i class="bi bi-diagram-3-fill me-2"></i>Explicabilité Locale TreeSHAP
                             </h5>
-                            <span class="badge bg-primary text-dark fw-bold">Développé par : mohamedmakhloufi2004 (IASD15)</span>
+                            <span class="badge bg-primary text-dark fw-bold">Module TreeSHAP — Équipe PROJ-IASD01 (IASD15 / SIAD14)</span>
                         </div>
                         <p class="small text-secondary mb-3">
                             Décomposition additive exacte de la prédiction : chaque caractéristique &phi;<sub>i</sub> pousse soit vers le 
@@ -129,13 +137,17 @@
 
                         <!-- Contenu interactif après chargement -->
                         <div id="shapContent" style="display:none;">
-                            <!-- Formule d'additivité vérifiée -->
-                            <div class="p-2 mb-3 rounded bg-black bg-opacity-50 border border-secondary border-opacity-25 small font-monospace d-flex justify-content-between flex-wrap gap-2">
+                            <!-- Formule d'additivité vérifiée & Risque calibré -->
+                            <div class="p-2 mb-2 rounded bg-black bg-opacity-50 border border-secondary border-opacity-25 small font-monospace d-flex justify-content-between flex-wrap gap-2">
                                 <div><span class="text-muted">Base E[f(x)] :</span> <span id="shapBaseVal" class="fw-bold text-info">0.4279</span></div>
                                 <div><span class="text-muted">&Sigma; &phi;<sub>i</sub> :</span> <span id="shapSumVal" class="fw-bold">0.0000</span></div>
-                                <div><span class="text-muted">Probabilité f(x) :</span> <span id="shapProbVal" class="fw-bold text-primary">0.0000</span></div>
-                                <div><span class="badge bg-success-subtle text-success border border-success-subtle">Additivité exacte vérifiée (&epsilon; &lt; 1e-4)</span></div>
+                                <div><span class="text-muted">Score brut f(x) :</span> <span id="shapProbVal" class="fw-bold text-primary">0.0000</span></div>
+                                <div><span class="text-muted">Risque calibré (Isotonique) :</span> <span id="shapCalRisk" class="fw-bold text-warning">—</span></div>
+                                <div><span id="shapRiskBadge" class="badge bg-secondary">Risque : —</span></div>
+                                <div><span id="shapAdditivityBadge" class="badge bg-success-subtle text-success border border-success-subtle">Additivité exacte vérifiée (&epsilon; &lt; 1e-4)</span></div>
                             </div>
+                            <div id="shapHumanSummary" class="alert alert-secondary small py-2 mb-2"></div>
+                            <div id="shapFallbackAlert" class="alert alert-warning small py-2 mb-2" style="display:none;"></div>
 
                             <!-- Graphique Waterfall / Horizontal bar SHAP -->
                             <div class="text-center my-2">
@@ -166,12 +178,14 @@
                 <p class="small text-muted">Exemples illustratifs : ils ne proviennent pas du jeu de test et leur vraie classe n'est pas connue.</p>
                 <div class="list-group list-group-flush">
                     {% for tag, url, icon in [
+                        ('Légitime typique (Exp. C)', 'https://www.python.org', 'bi-shield-check text-success'),
                         ('URL nue (G2 — cas difficile)', 'https://www.service-login.com/', 'bi-exclamation-diamond text-warning'),
-                        ('Chemin simple', 'https://www.github.com/settings/profile', 'bi-link-45deg text-info'),
-                        ('Hôte IP + paramètres', 'http://192.168.1.1/admin/login.php?redirect=https://bank.com&session=abc123', 'bi-hdd-network text-danger'),
-                        ('Sous-domaines multiples', 'http://secure-paypal-login.suspicious-site.xyz/verify?id=12345&token=abc', 'bi-diagram-3 text-danger'),
+                        ('Biais chemin long (Exp. C)', 'https://www.github.com/settings/profile', 'bi-link-45deg text-info'),
+                        ('Hôte IP + paramètres (Exp. C)', 'http://192.168.1.1/admin/login.php?redirect=https://bank.com&session=abc123', 'bi-hdd-network text-danger'),
+                        ('Sous-domaines multiples (Exp. C)', 'http://secure-paypal-login.suspicious-site.xyz/verify?id=12345&token=abc', 'bi-diagram-3 text-danger'),
+                        ('Hôte sans schéma (Exp. D)', 'secure-banking-alert.xyz', 'bi-globe2 text-warning'),
                     ] %}
-                    <button type="button" class="list-group-item list-group-item-action example-url" data-url="{{ url }}">
+                    <button type="button" class="list-group-item list-group-item-action example-url" data-url="{{ url }}" data-exp="{{ 'D' if 'Exp. D' in tag else 'C' }}">
                         <i class="bi {{ icon }} me-2" aria-hidden="true"></i><span class="text-break">{{ url }}</span>
                         <span class="badge bg-secondary float-end ms-2">{{ tag }}</span>
                     </button>
@@ -206,18 +220,23 @@ function showError(msg) {
     show($('resultArea'), false);
 }
 
-// Le seuil « haute précision » n'est documenté que pour D
+// Le seuil « haute précision » n'est documenté que pour D/RandomForest
 function syncThreshold() {
     const opt = $('thrSelect').querySelector('option[value="high_precision"]');
-    const isD = $('expSelect').value === 'D';
-    opt.disabled = !isD;
-    if (!isD && $('thrSelect').value === 'high_precision') $('thrSelect').value = '';
+    const isDRF = $('expSelect').value === 'D' && $('modelTypeSelect').value === 'random_forest';
+    opt.disabled = !isDRF;
+    if (!isDRF && $('thrSelect').value === 'high_precision') $('thrSelect').value = '';
 }
 $('expSelect').addEventListener('change', syncThreshold);
+$('modelTypeSelect').addEventListener('change', syncThreshold);
 syncThreshold();
 
 document.querySelectorAll('.example-url').forEach(el => el.addEventListener('click', () => {
     $('urlInput').value = el.dataset.url;
+    if (el.dataset.exp) {
+        $('expSelect').value = el.dataset.exp;
+        syncThreshold();
+    }
     $('predictForm').requestSubmit();
 }));
 
@@ -234,7 +253,7 @@ $('predictForm').addEventListener('submit', async ev => {
     try {
         const resp = await fetch('/api/predict', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-            body: JSON.stringify({ url, experiment: $('expSelect').value, threshold: $('thrSelect').value || null }),
+            body: JSON.stringify({ url, experiment: $('expSelect').value, model_type: $('modelTypeSelect').value, threshold: $('thrSelect').value || null }),
         });
         let data = null;
         try { data = await resp.json(); } catch (_) { /* réponse non JSON */ }
@@ -285,11 +304,11 @@ function showResult(data) {
     show($('resultArea'), true);
     $('resultArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    // Appel asynchrone du module SHAP développé par Mohamed (IASD15)
-    loadShapExplanation(data.url, data.experiment);
+    // Appel asynchrone du module TreeSHAP (PROJ-IASD01 — IASD15 / SIAD14)
+    loadShapExplanation(data.url, data.experiment, $('modelTypeSelect').value);
 }
 
-async function loadShapExplanation(url, experiment) {
+async function loadShapExplanation(url, experiment, modelType) {
     show($('shapSpinner'), true);
     show($('shapContent'), false);
     show($('shapError'), false);
@@ -298,7 +317,7 @@ async function loadShapExplanation(url, experiment) {
         const resp = await fetch('/api/explain', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url, experiment }),
+            body: JSON.stringify({ url, experiment, model_type: modelType || 'random_forest' }),
         });
         const d = await resp.json();
         if (!resp.ok || !d || !d.success) {
@@ -310,6 +329,16 @@ async function loadShapExplanation(url, experiment) {
         $('shapBaseVal').textContent = Number(d.base_value).toFixed(4);
         $('shapSumVal').textContent = (d.shap_sum >= 0 ? '+' : '') + Number(d.shap_sum).toFixed(4);
         $('shapProbVal').textContent = Number(d.predicted_proba).toFixed(4);
+        $('shapCalRisk').textContent = (d.calibrated_risk !== null && d.calibrated_risk !== undefined) ? (Number(d.calibrated_risk) * 100).toFixed(2) + ' %' : 'N/D';
+        $('shapRiskBadge').textContent = 'Risque : ' + (d.risk_level || '—');
+        $('shapRiskBadge').className = 'badge ' + (d.risk_level === 'Critique' || d.risk_level === 'Élevé' ? 'bg-danger' : (d.risk_level === 'Modéré' ? 'bg-warning text-dark' : 'bg-success'));
+        $('shapHumanSummary').textContent = d.human_summary || '';
+        if (d.fallback_features_used && d.fallback_features_used.length > 0) {
+            $('shapFallbackAlert').textContent = 'Repli explicite à 0.0 appliqué sur : ' + d.fallback_features_used.join(', ');
+            show($('shapFallbackAlert'), true);
+        } else {
+            show($('shapFallbackAlert'), false);
+        }
 
         if (d.plot_base64) {
             $('shapPlotImg').src = d.plot_base64;
@@ -320,7 +349,7 @@ async function loadShapExplanation(url, experiment) {
             d.top_phishing_factors.slice(0, 5).forEach(f => {
                 const item = document.createElement('div');
                 item.className = 'list-group-item bg-dark text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center py-2';
-                item.innerHTML = `<div><strong class="text-danger font-monospace">${f.feature}</strong><br><span class="text-muted small">${f.description}</span></div><span class="badge bg-danger font-monospace">+${Number(f.shap_value).toFixed(4)}</span>`;
+                item.innerHTML = `<div><strong class="text-danger font-monospace">${f.feature}</strong> = <span class="font-monospace">${f.value}</span><br><span class="text-muted small">${f.interpretation || f.description}</span></div><span class="badge bg-danger font-monospace">+${Number(f.shap_value).toFixed(4)}</span>`;
                 phishList.appendChild(item);
             });
         } else {
@@ -332,7 +361,7 @@ async function loadShapExplanation(url, experiment) {
             d.top_legitimate_factors.slice(0, 5).forEach(f => {
                 const item = document.createElement('div');
                 item.className = 'list-group-item bg-dark text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center py-2';
-                item.innerHTML = `<div><strong class="text-success font-monospace">${f.feature}</strong><br><span class="text-muted small">${f.description}</span></div><span class="badge bg-success font-monospace">${Number(f.shap_value).toFixed(4)}</span>`;
+                item.innerHTML = `<div><strong class="text-success font-monospace">${f.feature}</strong> = <span class="font-monospace">${f.value}</span><br><span class="text-muted small">${f.interpretation || f.description}</span></div><span class="badge bg-success font-monospace">${Number(f.shap_value).toFixed(4)}</span>`;
                 legitList.appendChild(item);
             });
         } else {

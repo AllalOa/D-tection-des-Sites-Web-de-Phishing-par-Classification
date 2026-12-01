@@ -100,7 +100,7 @@ Cette page résume l'audit réalisé (documentation technique §7 et §11 ; <cod
                 <ul class="limit-list">
                     <li><strong>Représentativité :</strong> un découpage par hôte supprime la fuite interne mais pas la dérive temporelle ; des AP &gt; 0,999 ne préjugent pas des performances sur du trafic réel.</li>
                     <li><strong>Comparaisons non causales :</strong> B/B′ et B′/C ne sont pas des ablations contrôlées (déviation documentée en phase 8a-bis : B′ entraîné sans TLD).</li>
-                    <li><strong>Score non calibré :</strong> les scores d'une forêt aléatoire ne sont pas des probabilités ; un étalonnage (Platt, isotonique) serait nécessaire pour fixer des seuils métier.</li>
+                    <li><strong>Score brut vs probabilité calibrée :</strong> les scores bruts d'une forêt aléatoire ne sont pas strictement étalonnés ; un étalonnage OOF (Platt Scaling et Régression Isotonique, cf. Benchmark &amp; SHAP) réduit l'ECE de 0,00389 à 0,00059 sur Exp. C.</li>
                     <li><strong>Prédiction interactive :</strong> limitée aux expériences C et D, seules calculables sans accès à la page.</li>
                     <li><strong>Cascade C → B′ :</strong> proposition conceptuelle, <em>non validée expérimentalement</em>.</li>
                 </ul>
@@ -108,6 +108,96 @@ Cette page résume l'audit réalisé (documentation technique §7 et §11 ; <cod
         </div>
     </div>
 </div>
+
+{% if domain_leakage %}
+<div class="card kpi-card mt-4">
+    <div class="card-header bg-transparent fw-bold"><i class="bi bi-diagram-2 me-2 text-warning"></i>Audit de Sensibilité : Séparation Host vs Domaine Enregistrable (PSL eTLD+1)</div>
+    <div class="card-body">
+        <p class="small text-muted">
+            Comparaison entre le split de référence par <code>Host</code> (0 hôte partagé, mais 1 559 domaines enregistrables eTLD+1 partagés entre Train et Test) et un split strict par <code>RegistrableDomain_PSL</code> (0 fuite de domaine parent). L'Expérience C conserve un PR-AUC quasi identique (-0,00001), tandis que l'Expérience D cède 2,91 points de PR-AUC sans mémorisation de domaines multi-sous-domaines.
+        </p>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 small">
+                <thead class="table-light">
+                    <tr><th>Exp.</th><th>Stratégie Split</th><th class="text-end">Train</th><th class="text-end">Test</th><th class="text-end">Chevauchement Host</th><th class="text-end">Chevauchement eTLD+1</th><th class="text-end">PR-AUC</th><th class="text-end">F1</th></tr>
+                </thead>
+                <tbody>
+                {% for d in domain_leakage %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ d.experiment }}</span></td>
+                        <td class="font-monospace">{{ d.split_strategy }}</td>
+                        <td class="text-end font-monospace">{{ d.train_rows }}</td>
+                        <td class="text-end font-monospace">{{ d.test_rows }}</td>
+                        <td class="text-end font-monospace">{{ d.host_overlap }}</td>
+                        <td class="text-end font-monospace {% if d.registrable_domain_overlap > 0 %}text-warning fw-bold{% else %}text-success fw-bold{% endif %}">{{ d.registrable_domain_overlap }}</td>
+                        <td class="text-end font-monospace fw-bold">{{ "%.4f"|format(d.pr_auc) }}</td>
+                        <td class="text-end font-monospace">{{ "%.4f"|format(d.f1) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if ablation or url_sensitivity or g2_detailed %}
+<div class="card kpi-card mt-4">
+    <div class="card-header bg-transparent fw-bold"><i class="bi bi-shield-check me-2 text-info"></i>Études de Robustesse : Ablation, Sensibilité URL &amp; Sous-Groupe G2</div>
+    <div class="card-body">
+        {% if ablation %}
+        <h6 class="fw-bold mb-2">1. Ablation des caractéristiques (Global vs Sous-groupe G2)</h6>
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-hover mb-0 small">
+                <thead class="table-light">
+                    <tr><th>Variante</th><th class="text-center">Vars</th><th class="text-end">PR-AUC Global</th><th class="text-end">F1 Global</th><th class="text-end">PR-AUC G2</th><th class="text-end">F1 G2</th></tr>
+                </thead>
+                <tbody>
+                {% for a in ablation %}
+                    <tr>
+                        <td class="font-monospace fw-semibold">{{ a.variant }}</td>
+                        <td class="text-center">{{ a.n_features }}</td>
+                        <td class="text-end font-monospace">{{ "%.4f"|format(a.global_pr_auc) }}</td>
+                        <td class="text-end font-monospace">{{ "%.4f"|format(a.global_f1) }}</td>
+                        <td class="text-end font-monospace fw-bold text-warning">{{ "%.4f"|format(a.g2_pr_auc) }}</td>
+                        <td class="text-end font-monospace">{{ "%.4f"|format(a.g2_f1) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if url_sensitivity %}
+        <h6 class="fw-bold mb-2">2. Tests synthétiques de sensibilité aux transformations syntaxiques (n = 1 000)</h6>
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-hover mb-0 small">
+                <thead class="table-light">
+                    <tr><th>Modèle</th><th>Transformation</th><th class="text-end">n testés</th><th class="text-end">|Δ score| moyen</th><th class="text-end">Taux de flip</th></tr>
+                </thead>
+                <tbody>
+                {% for s in url_sensitivity %}
+                    <tr>
+                        <td class="font-monospace">{{ s.model }}</td>
+                        <td><code>{{ s.transformation }}</code> <span class="text-muted">— {{ s.description }}</span></td>
+                        <td class="text-end font-monospace">{{ s.n_tested }}</td>
+                        <td class="text-end font-monospace">{{ "%.4f"|format(s.mean_abs_delta_score) }}</td>
+                        <td class="text-end font-monospace fw-bold {% if s.flip_rate_pct > 10 %}text-danger{% else %}text-success{% endif %}">{{ "%.2f"|format(s.flip_rate_pct) }} %</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% if has_robustness_fig %}
+        <div class="text-center mt-2">
+            <img src="{{ url_for('serve_figure', filename='bias_robustness_comparison.png') }}" class="img-fluid rounded border" alt="Synthèse des études de robustesse et d'ablation">
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

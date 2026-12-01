@@ -1,0 +1,9 @@
+model,transformation,note_type,description,n_tested,mean_abs_delta_score,max_abs_delta_score,flip_count,flip_rate_pct,flip_legit_to_phish_pct,flip_phish_to_legit_pct
+RandomForest_C,uppercase_host,Test synthétique de sensibilité,Passage en majuscules du nom d'hôte (invariant sémantique DNS),1000,0.0,0.0,0,0.0,0.0,0.0
+RandomForest_C,toggle_root_slash,Test synthétique de sensibilité,Ajout/retrait du slash final '/' sur URLs racines uniquement,862,0.519153,1.0,546,63.341,97.03,15.686
+RandomForest_C,strip_www_prefix,Test synthétique de sensibilité,Suppression du préfixe www. (test synthétique de dépendance au raccourci),726,0.605118,0.999912,444,61.157,88.095,0.0
+RandomForest_C,force_https_scheme,Test synthétique de sensibilité,Remplacement http:// -> https:// sur URLs HTTP (test sensibilité protocole),263,0.634916,1.0,169,64.259,0.0,64.259
+HistGradientBoosting_C,uppercase_host,Test synthétique de sensibilité,Passage en majuscules du nom d'hôte (invariant sémantique DNS),1000,0.0,0.0,0,0.0,0.0,0.0
+HistGradientBoosting_C,toggle_root_slash,Test synthétique de sensibilité,Ajout/retrait du slash final '/' sur URLs racines uniquement,862,0.592571,0.987986,544,63.109,96.62,16.156
+HistGradientBoosting_C,strip_www_prefix,Test synthétique de sensibilité,Suppression du préfixe www. (test synthétique de dépendance au raccourci),726,0.606184,0.99922,442,60.882,88.048,0.0
+HistGradientBoosting_C,force_https_scheme,Test synthétique de sensibilité,Remplacement http:// -> https:// sur URLs HTTP (test sensibilité protocole),263,0.64217,0.999306,169,64.259,0.0,64.259
