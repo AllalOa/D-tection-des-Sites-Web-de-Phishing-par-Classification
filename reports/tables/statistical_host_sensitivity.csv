@@ -1,0 +1,12 @@
+variable,test,n_full,effect_full,n_unique_hosts,effect_host_level,abs_diff_effect,p_host_level
+URLSimilarityIndex,Mann-Whitney U,235370,0.9922,219094,0.9911,0.001,0.0
+LineOfCode,Mann-Whitney U,235370,0.9806,219094,0.9838,0.0033,0.0
+NoOfImage,Mann-Whitney U,235370,0.9593,219094,0.9588,0.0005,0.0
+URLLength,Mann-Whitney U,235370,0.4634,219094,0.4009,0.0624,0.0
+NoOfDegitsInURL,Mann-Whitney U,235370,0.4553,219094,0.4028,0.0525,0.0
+DomainLength,Mann-Whitney U,235370,0.248,219094,0.3034,0.0554,0.0
+IsHTTPS,Chi-Square (V de Cramér),235370,0.6102,219094,0.6565,0.0463,0.0
+HasSocialNet,Chi-Square (V de Cramér),235370,0.7839,219094,0.7685,0.0154,0.0
+HasCopyrightInfo,Chi-Square (V de Cramér),235370,0.7432,219094,0.7455,0.0023,0.0
+HasDescription,Chi-Square (V de Cramér),235370,0.69,219094,0.6776,0.0124,0.0
+IsDomainIP,Chi-Square (V de Cramér),235370,0.0602,219094,0.0347,0.0256,3.541255689814484e-59

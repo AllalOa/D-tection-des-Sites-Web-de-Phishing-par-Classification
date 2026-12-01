@@ -1,0 +1,11 @@
+feature_1,family_1,feature_2,family_2,spearman_rho,abs_spearman
+HasObfuscation,URL_ONLY,NoOfObfuscatedChar,URL_ONLY,1.0,1.0
+HasObfuscation,URL_ONLY,ObfuscationRatio,URL_ONLY,1.0,1.0
+NoOfObfuscatedChar,URL_ONLY,ObfuscationRatio,URL_ONLY,1.0,1.0
+NoOfDegitsInURL,URL_ONLY,DegitRatioInURL,URL_ONLY,0.9968,0.9968
+URLLength,URL_ONLY,NoOfLettersInURL,URL_ONLY,0.9721,0.9721
+DomainTitleMatchScore,DERIVED_FEATURES,URLTitleMatchScore,DERIVED_FEATURES,0.9644,0.9644
+NoOfLettersInURL,URL_ONLY,LetterRatioInURL,URL_ONLY,0.9309,0.9309
+NoOfEqualsInURL,URL_ONLY,NoOfQMarkInURL,URL_ONLY,0.9098,0.9098
+NoOfCSS,PAGE_FEATURES,NoOfJS,PAGE_FEATURES,0.8838,0.8838
+LineOfCode,PAGE_FEATURES,NoOfImage,PAGE_FEATURES,0.8667,0.8667
