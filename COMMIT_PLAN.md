@@ -1,6 +1,6 @@
 # Plan de Commits Conventionnels Détaillé (COMMIT_PLAN.md)
 **Branche de travail :** `feat/amelioration-note`  
-**Objectif :** Répartition atomique et traçable des commits entre le Lead (IASD01) et le membre IASD15 (@mohamedmakhloufi2004) pour garantir une évaluation transparente et maximiser la note académique.
+**Objectif :** Répartition atomique et traçable des commits entre le Lead (IASD01) et le membre IASD15 pour garantir une évaluation transparente et maximiser la note académique.
 
 ---
 
@@ -112,12 +112,12 @@ Ce plan regroupe les corrections d'infrastructure, de pipeline anti-fuite, de r�
 
 ---
 
-## PARTIE 2 — Plan de Commits Réservé au Membre IASD15 (@mohamedmakhloufi2004)
+## PARTIE 2 — Plan de Commits Réservé au Membre IASD15
 
 Ces 4 commits sont **strictement réservés** au membre IASD15 pour valoriser son engagement technique personnel et porter sa note de contribution à 100% (voir cahier des charges dans [MEMBER_TASKS.md](file:///c:/Users/PC/Desktop/D-tection-des-Sites-Web-de-Phishing-par-Classification-main/MEMBER_TASKS.md)).
 
 ### Commit 1 (IASD15) : Implémentation du Moteur d'Explicabilité Locale SHAP
-- **Auteur :** `mohamedmakhloufi2004 <makhloufiamine26@gmail.com>`
+- **Auteur :** `IASD15 <iasd15@proj-iasd01.local>`
 - **Type :** `feat(explain)`
 - **Fichiers :**
   - `src/explain.py` (classe `PhishExplainer` avec `shap.TreeExplainer`, additivité locale $\sum \phi_i = f(x)$, calculs des contributions signées)
@@ -128,7 +128,7 @@ Ces 4 commits sont **strictement réservés** au membre IASD15 pour valoriser so
   ```
 
 ### Commit 2 (IASD15) : Suite de Tests Unitaires de l'Explicabilité
-- **Auteur :** `mohamedmakhloufi2004 <makhloufiamine26@gmail.com>`
+- **Auteur :** `IASD15 <iasd15@proj-iasd01.local>`
 - **Type :** `test(explain)`
 - **Fichiers :**
   - `tests/test_explain.py` (validation de l'additivité locale, tri des facteurs de risque et cas limites)
@@ -139,7 +139,7 @@ Ces 4 commits sont **strictement réservés** au membre IASD15 pour valoriser so
   ```
 
 ### Commit 3 (IASD15) : Intégration Visuelle Waterfall SHAP dans la Webapp
-- **Auteur :** `mohamedmakhloufi2004 <makhloufiamine26@gmail.com>`
+- **Auteur :** `IASD15 <iasd15@proj-iasd01.local>`
 - **Type :** `feat(webapp)`
 - **Fichiers :**
   - `webapp/webapp/app.py` (route `/api/explain`)
@@ -151,7 +151,7 @@ Ces 4 commits sont **strictement réservés** au membre IASD15 pour valoriser so
   ```
 
 ### Commit 4 (IASD15) : Rédaction des Chapitres « Explicabilité » et « Limites »
-- **Auteur :** `mohamedmakhloufi2004 <makhloufiamine26@gmail.com>`
+- **Auteur :** `IASD15 <iasd15@proj-iasd01.local>`
 - **Type :** `docs(report)`
 - **Fichiers :**
   - `docs/Rapport_Projet.md` (chapitre 9 « Explicabilité Locale des Prédictions » et chapitre 10 « Limites Opérationnelles & Menaces Adversariales »)

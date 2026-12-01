@@ -1,7 +1,7 @@
 # PROJ-IASD01 — Rapport d'Optimisation du Moteur d'Inférence et Correction de Bugs (Phase 3)
 
 **Date :** 23 novembre 2026  
-**Auteur :** Fateh (@fateh1818 — Membre 4)  
+**Auteur :** SIAD19 (Membre de l'équipe PROJ-IASD01)  
 **Branche Git :** `feature/siad19-advanced-research`  
 **Périmètre :** Inférence temps réel (`src/predict.py`), extraction de caractéristiques (`src/url_features.py`, `src/host_features.py`), gestionnaire de modèles (`src/research/model_manager.py`), décomposition PSL (`src/research/psl.py`), analyseur robuste (`src/research/url_parser.py`) et suite de tests (`tests/test_advanced_research.py`).
 

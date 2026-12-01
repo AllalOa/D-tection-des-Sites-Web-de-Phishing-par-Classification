@@ -19,7 +19,7 @@ L'évaluation actuelle du chargé de cours attribue au projet la note de **15.0 
 Le commentaire de synthèse relève expressément :  
 > *« Commit 2d415e7 : Refonte webapp v2 déployée, rapport de 1 Mo (1517 lignes). Sanction mineure pour nom de fichier dupliqué "(2).pdf" et disparités de contribution... »*
 
-En outre, deux membres de l'équipe (**mohamedmakhloufi2004** / IASD15 et **fateh1818** / SIAD19) sont pénalisés à **57% d'impact (8.52/20)** en raison d'un manque d'engagement perçu sur des briques critiques (explicabilité, intégration).
+En outre, deux membres de l'équipe (**IASD15** et **SIAD19**) sont pénalisés à **57% d'impact (8.52/20)** en raison d'un manque d'engagement perçu sur des briques critiques (explicabilité, intégration).
 
 ---
 
@@ -36,7 +36,7 @@ En outre, deux membres de l'équipe (**mohamedmakhloufi2004** / IASD15 et **fate
 | **Validation croisée robuste** | 5-fold GroupKFold implémenté. | **Conforme** | Résultats sauvegardés dans `reports/tables/cv_results_*.csv`. |
 | **Métriques adaptées (F1, ROC-AUC, PR-AUC, Confusion Matrix)** | PR-AUC, ROC-AUC, F1, matrices exportées. | **Conforme** | Évaluation multi-expériences (A, B, B', C, D). |
 | **Descripteurs lexicaux en temps réel** | `src/url_features.py` calcule 18 features offline. | **À enrichir** | Manque l'extraction explicite des motifs suspects lexicaux et de tokenisation avancée requis pour l'inférence temps réel. |
-| **Explicabilité locale (SHAP / LIME)** | Absent du pipeline actuel. | **Manquant** | **TÂCHE RÉSERVÉE** pour le membre **mohamedmakhloufi2004 (IASD15)**. |
+| **Explicabilité locale (SHAP / LIME)** | Absent du pipeline actuel. | **Manquant** | **TÂCHE RÉSERVÉE** pour le membre **IASD15**. |
 
 ---
 
@@ -124,13 +124,13 @@ Le barème académique exige formellement **au moins 4 volets interactifs** :
 | **P1** | Modules ou scripts manquants faisant échouer `pytest` (`build_features.py`, `demo_predict.py`) | ML & Qualité | -0.6 pt | Créer `src/build_features.py` et les scripts utilitaires pour rétablir 100% de succès aux tests applicables. |
 | **P2** | Enrichissement des descripteurs lexicaux temps réel (`src/url_features.py`) | ML (/10) | -0.3 pt | Ajouter les descripteurs lexicaux manquants (mots-clés suspects, entropie, tokens). |
 | **P2** | Rédaction du rapport scientifique complet `docs/Rapport_Projet.md` + conversion PDF | Doc (/3) | -0.5 pt | Rédiger le rapport complet de 15 à 30 pages selon les standards académiques. |
-| **P2** | Pénalité individuelle de contribution sur IASD15 (@mohamedmakhloufi2004) | Git (/3) | -0.7 pt | Créer `MEMBER_TASKS.md` pour lui confier la responsabilité exclusive du module SHAP/LIME, des tests unitaires associés et des sections dédiées du rapport. |
+| **P2** | Pénalité individuelle de contribution sur IASD15 | Git (/3) | -0.7 pt | Créer `MEMBER_TASKS.md` pour lui confier la responsabilité exclusive du module SHAP/LIME, des tests unitaires associés et des sections dédiées du rapport. |
 
 ---
 
-## 5. Délimitation Stricte des Tâches pour IASD15 (@mohamedmakhloufi2004)
+## 5. Délimitation Stricte des Tâches pour IASD15
 
-Pour corriger la note de contribution de **mohamedmakhloufi2004 (IASD15)** de 8.52/20 vers 18-20/20, les travaux suivants lui sont **STRICTEMENT RÉSERVÉS** et ne sont pas exécutés par l'ingénieur d'audit :
+Pour corriger la note de contribution de **IASD15** de 8.52/20 vers 18-20/20, les travaux suivants lui sont **STRICTEMENT RÉSERVÉS** et ne sont pas exécutés par l'ingénieur d'audit :
 1. **Module `src/explain.py` :** Implémentation du moteur d'explicabilité locale basé sur **SHAP** (`TreeExplainer` pour RandomForest / gradient boosting) et optionnellement **LIME** (`LimeTabularExplainer`).
 2. **Intégration du Volet Explicabilité dans la Webapp :** Création de l'interface ou des graphiques (waterfall plot, force plot, summary plot) permettant à l'utilisateur de comprendre pourquoi une URL spécifique a été classée comme phishing.
 3. **Tests Unitaires d'Explicabilité :** Rédaction de `tests/test_explain.py` validant les explications locales, la somme des valeurs SHAP et la consistance des attributions.
