@@ -1,0 +1,13 @@
+experiment,model,calibration,indep_oof_val_brier,indep_oof_val_ece,test_brier,test_ece
+C,RandomForest,Raw,0.004845,0.004133,0.005011,0.003886
+C,RandomForest,Platt_Sigmoid,0.004725,0.002156,0.004892,0.001892
+C,RandomForest,Isotonic,0.004515,0.000424,0.004732,0.000594
+C,HistGradientBoosting,Raw,0.00415,0.002028,0.004341,0.002154
+C,HistGradientBoosting,Platt_Sigmoid,0.004207,0.001368,0.00437,0.001495
+C,HistGradientBoosting,Isotonic,0.004055,0.000516,0.004239,0.000538
+D,RandomForest,Raw,0.143039,0.019565,0.136525,0.01486
+D,RandomForest,Platt_Sigmoid,0.143342,0.013085,0.137538,0.031867
+D,RandomForest,Isotonic,0.142226,0.012984,0.136165,0.01191
+D,HistGradientBoosting,Raw,0.143257,0.015346,0.136347,0.012053
+D,HistGradientBoosting,Platt_Sigmoid,0.143185,0.015145,0.136431,0.014365
+D,HistGradientBoosting,Isotonic,0.142361,0.012912,0.136464,0.015202
