@@ -1,0 +1,19 @@
+feature,description,mean_abs_shap,mean_signed_shap,std_shap,n_samples
+IsHTTPS,"Utilisation du protocole chiffré HTTPS (1 = oui, 0 = non)",0.2067421964536643,-0.006654778990196533,0.2680973114651966,500
+URLLength,Longueur totale de l'URL (caractères),0.10571120696491719,-0.001068741293090343,0.13851119924559963,500
+LetterRatioInURL,Proportion de lettres par rapport à la longueur totale,0.057470694337267855,-0.001912573477488812,0.0745451886084123,500
+NoOfLettersInURL,Nombre total de lettres dans l'URL,0.052396797786384,-0.012917064390435875,0.06806691132303518,500
+NoOfDegitsInURL,Nombre total de chiffres numériques dans l'URL,0.05044409915572924,-0.002957938471055895,0.06110739686067249,500
+DomainLength,Longueur du nom de domaine principal,0.0440525929437963,0.010245889321086292,0.05877919944985659,500
+DegitRatioInURL,Proportion de chiffres numériques dans l'URL,0.03886753213507763,0.0012004403858359648,0.05003647824302682,500
+NoOfSubDomain,Nombre de sous-domaines (structure de l'hôte),0.030628868282019092,0.005197700027518444,0.08435594515438377,500
+TLDLength,Longueur de l'extension de premier niveau (TLD),0.007671355560008781,0.0021280150801089113,0.013695910904081891,500
+SpacialCharRatioInURL,Ratio de caractères spéciaux dans l'URL,0.005173387396536482,0.002289264672535887,0.01829378797766645,500
+NoOfQMarkInURL,Nombre de points d'interrogation '?' (requêtes),0.0015421265900268154,0.0007809104407405573,0.005884566634984951,500
+NoOfEqualsInURL,Nombre de caractères '=' (paramètres de requête),0.0011405024639335466,0.00013447069307164733,0.0033677877905492646,500
+NoOfOtherSpecialCharsInURL,Nombre de caractères spéciaux inhabituels,0.0004526383020330756,7.25214524573224e-05,0.002294743207859953,500
+NoOfAmpersandInURL,Nombre d'esperluettes '&' (paramètres multiples),4.9824474074567196e-05,6.966475236241203e-06,0.00018997413644036664,500
+HasObfuscation,Présence d'encodage pourcentage (%xx) suspect,4.0550817153363485e-06,-2.46305488880253e-06,1.848382574626915e-05,500
+ObfuscationRatio,Ratio de masquage ou d'obfuscation de caractères,3.834739764686393e-06,-2.9755353378571845e-06,1.0782648767728668e-05,500
+IsDomainIP,Présence d'une adresse IP brute à la place d'un domaine,2.5108424268596924e-06,-2.5108424268596924e-06,3.8880568278063596e-06,500
+NoOfObfuscatedChar,Nombre absolu de séquences obfusquées (%xx),6.598503250808704e-07,-4.859591645848993e-07,2.421895850754782e-06,500

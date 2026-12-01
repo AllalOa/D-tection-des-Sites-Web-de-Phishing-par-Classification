@@ -142,7 +142,52 @@ def _load_model_and_metadata(experiment: str = None, force_reload: bool = False)
     return manager.validate_loaded_model(pipeline, metadata, model_path, meta_path)
 
 
-def predict_url(url: str, experiment: str = None, threshold: str | float = "standard") -> dict:
+_HGB_CACHE: dict[str, tuple] = {}
+
+
+def _normalize_model_type(model_type: str | None) -> str:
+    if not model_type:
+        return "random_forest"
+    key = str(model_type).strip().lower()
+    if key in ("rf", "random_forest", "randomforest"):
+        return "random_forest"
+    if key in ("hgb", "hist_gradient_boosting", "histgradientboosting"):
+        return "hist_gradient_boosting"
+    raise ValueError(
+        f"Type de modèle inconnu : {model_type!r}. Attendu 'random_forest' ou 'hist_gradient_boosting'."
+    )
+
+
+def _load_hgb_and_metadata(experiment: str | None, force_reload: bool = False) -> tuple:
+    exp_tag = get_experiment_tag(experiment) if experiment else "C"
+    if exp_tag not in ("C", "D"):
+        raise ValueError(
+            f"HistGradientBoosting déployable n'est disponible que pour C et D (reçu {exp_tag!r})."
+        )
+    if not force_reload and exp_tag in _HGB_CACHE:
+        return _HGB_CACHE[exp_tag]
+    hgb_path = MODELS_DIR / "advanced" / f"hgb_{exp_tag}.joblib"
+    meta_path = MODELS_DIR / f"model_metadata_{exp_tag}.json"
+    if not hgb_path.is_file():
+        raise FileNotFoundError(
+            f"Modèle HistGradientBoosting introuvable : {hgb_path}. Exécutez `python -m src.ml_benchmark`."
+        )
+    if not meta_path.is_file():
+        raise FileNotFoundError(f"Métadonnées introuvables : {meta_path}")
+    pipe = joblib.load(hgb_path)
+    with open(meta_path, "r", encoding="utf-8") as f:
+        metadata = dict(json.load(f))
+    metadata["model_name"] = "HistGradientBoosting"
+    _HGB_CACHE[exp_tag] = (pipe, metadata)
+    return pipe, metadata
+
+
+def predict_url(
+    url: str,
+    experiment: str = None,
+    threshold: str | float = "standard",
+    model_type: str = "random_forest",
+) -> dict:
     """
     Prédit si une URL est du phishing en utilisant le modèle sauvegardé.
 
@@ -188,9 +233,13 @@ def predict_url(url: str, experiment: str = None, threshold: str | float = "stan
     """
     # ── 1. Validation de l'entrée ──────────────────────────────────────
     _validate_url(url, experiment=experiment)
+    norm_model_type = _normalize_model_type(model_type)
 
     # ── 2. Chargement du modèle ────────────────────────────────────────
-    pipeline, metadata = _load_model_and_metadata(experiment=experiment)
+    if norm_model_type == "hist_gradient_boosting":
+        pipeline, metadata = _load_hgb_and_metadata(experiment=experiment)
+    else:
+        pipeline, metadata = _load_model_and_metadata(experiment=experiment)
 
     # La liste des variables et leur ordre viennent des métadonnées
     feature_cols = metadata.get("feature_cols", None)
@@ -259,24 +308,16 @@ def predict_url(url: str, experiment: str = None, threshold: str | float = "stan
     }
 
 
-def predict_urls(urls: list[str], experiment: str = None, threshold: str | float = "standard") -> list[dict]:
+def predict_urls(
+    urls: list[str],
+    experiment: str = None,
+    threshold: str | float = "standard",
+    model_type: str = "random_forest",
+) -> list[dict]:
     """
     Prédit une liste d'URLs par lot en utilisant le modèle mis en cache mémoire.
-
-    Parameters
-    ----------
-    urls : list[str]
-        Liste d'URLs à analyser.
-    experiment : str, optional
-        Expérience ciblée.
-    threshold : str or float, default='standard'
-
-    Returns
-    -------
-    list[dict]
-        Liste des dictionnaires de résultat individuels.
     """
-    return [predict_url(u, experiment=experiment, threshold=threshold) for u in urls]
+    return [predict_url(u, experiment=experiment, threshold=threshold, model_type=model_type) for u in urls]
 
 
 def invalidate_model_cache(experiment: str = None) -> None:
