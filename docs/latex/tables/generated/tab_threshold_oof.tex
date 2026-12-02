@@ -1,0 +1,16 @@
+\setlength{\tabcolsep}{4pt}\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llrrrrrr}
+\toprule
+Exp. & Politique & Seuil & Précision & Rappel & F1 & FP & FN \\
+\midrule
+C & Standard (0.50) & 0,5000 & 0,99685 & 0,99047 & 0,99365 & 62 & 189 \\
+C & Optimal\_F1\_OOF (0.56) & 0,5600 & 0,99736 & 0,99037 & 0,99385 & 52 & 191 \\
+C & High\_Precision\_OOF (0.5000) & 0,5000 & 0,99685 & 0,99047 & 0,99365 & 62 & 189 \\
+C & Isotonic\_Calibrated (0.50) & 0,5000 & 0,99736 & 0,99037 & 0,99385 & 52 & 191 \\
+D & Standard (0.50) & 0,5000 & 0,88447 & 0,63674 & 0,74043 & 1\,649 & 7\,202 \\
+D & Optimal\_F1\_OOF (0.26) & 0,2600 & 0,73715 & 0,75351 & 0,74524 & 5\,327 & 4\,887 \\
+D & High\_Precision\_OOF (0.9356) & 0,9356 & 0,99041 & 0,47392 & 0,64108 & 91 & 10\,430 \\
+D & Isotonic\_Calibrated (0.50) & 0,5000 & 0,87140 & 0,64935 & 0,74416 & 1\,900 & 6\,952 \\
+\bottomrule
+\end{tabular}
+}

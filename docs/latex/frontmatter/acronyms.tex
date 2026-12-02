@@ -1,0 +1,81 @@
+% frontmatter/acronyms.tex — Liste des acronymes et notations mathématiques
+\chapter*{Liste des acronymes et notations}
+\addcontentsline{toc}{chapter}{Liste des acronymes et notations}
+\markboth{Liste des acronymes et notations}{Liste des acronymes et notations}
+
+\section*{Acronymes}
+{\small\renewcommand{\arraystretch}{1.08}
+\begin{longtable}{@{}p{0.22\textwidth}p{0.73\textwidth}@{}}
+\toprule
+\textbf{Acronyme} & \textbf{Signification} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Acronyme} & \textbf{Signification} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+AP & \emph{Average Precision} (précision moyenne en escalier) \\
+API & \emph{Application Programming Interface} \\
+AUC & \emph{Area Under the Curve} \\
+CART & \emph{Classification and Regression Trees} \\
+CI & \emph{Continuous Integration} (Intégration continue) \\
+CRISP-DM & \emph{Cross-Industry Standard Process for Data Mining} \\
+CSV & \emph{Comma-Separated Values} \\
+DNS & \emph{Domain Name System} \\
+DOM & \emph{Document Object Model} \\
+ECE & \emph{Expected Calibration Error} \\
+EDA & \emph{Exploratory Data Analysis} \\
+eTLD+1 & \emph{Effective Top-Level Domain plus one label} (domaine enregistrable) \\
+FDR & \emph{False Discovery Rate} (taux de fausses découvertes) \\
+FN / FP & Faux Négatif / Faux Positif \\
+FNR / FPR & \emph{False Negative Rate} / \emph{False Positive Rate} \\
+FWER & \emph{Family-Wise Error Rate} \\
+GBDT & \emph{Gradient Boosted Decision Trees} \\
+HGB & \emph{HistGradientBoosting} \\
+HTML / HTTP(S) & \emph{HyperText Markup Language} / \emph{HyperText Transfer Protocol (Secure)} \\
+KDD & \emph{Knowledge Discovery in Databases} \\
+KNN & \emph{$k$-Nearest Neighbors} ($k$ plus proches voisins) \\
+LR & \emph{Logistic Regression} (Régression logistique) \\
+ML & \emph{Machine Learning} \\
+OOF & \emph{Out-of-Fold} (hors pli) \\
+PR & \emph{Precision--Recall} \\
+PSL & \emph{Public Suffix List} \\
+RF & \emph{Random Forest} \\
+ROC & \emph{Receiver Operating Characteristic} \\
+SHA-256 & \emph{Secure Hash Algorithm 256-bit} \\
+SHAP & \emph{SHapley Additive exPlanations} \\
+SVM / SVC & \emph{Support Vector Machine / Classifier} \\
+TLD & \emph{Top-Level Domain} (domaine de premier niveau) \\
+TN / TP & Vrai Négatif / Vrai Positif \\
+URI / URL & \emph{Uniform Resource Identifier / Locator} \\
+XAI & \emph{eXplainable Artificial Intelligence} \\
+\end{longtable}}
+
+\needspace{6\baselineskip}
+\section*{Notations mathématiques principales}
+{\small\renewcommand{\arraystretch}{1.08}
+\begin{longtable}{@{}p{0.25\textwidth}p{0.70\textwidth}@{}}
+\toprule
+\textbf{Symbole} & \textbf{Signification} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Symbole} & \textbf{Signification} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$\mathcal{X} \subseteq \mathbb{R}^p$ & Espace des caractéristiques de dimension $p$ \\
+$y \in \{0, 1\}$ & Étiquette binaire recodée ($0$ : légitime, $1$ : phishing) \\
+$\hat{p}(x) = \hat{P}(y=1 \mid x)$ & Probabilité prédite d'appartenance à la classe phishing \\
+$F_M(x)$ & Score brut en \emph{log-odds} d'un modèle additif à $M$ arbres \\
+$\sigma(z) = (1 + e^{-z})^{-1}$ & Fonction sigmoïde (logistique) \\
+$\phi_0, \phi_i(x)$ & Valeur de base et attribution de Shapley de la variable $i$ \\
+$\tau \in [0, 1]$ & Seuil de décision binaire ($\hat{y} = \mathbb{I}[\hat{p}(x) \ge \tau]$) \\
+$H_0, H_1$ & Hypothèse nulle et hypothèse alternative \\
+$\alpha$ & Seuil de significativité statistique ($\alpha = 0{,}01$) \\
+$|r|$ & Corrélation bisériale de rang (taille d'effet de Mann--Whitney) \\
+$V$ & Coefficient $V$ de Cramér (taille d'effet du $\chi^2$) \\
+\end{longtable}}

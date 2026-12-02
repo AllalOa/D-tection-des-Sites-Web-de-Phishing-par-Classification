@@ -1,0 +1,127 @@
+% preamble.tex — Configuration typographique et scientifique (LuaLaTeX / XeLaTeX)
+\usepackage{iftex}
+\ifLuaTeX
+  \usepackage{fontspec}
+\else\ifXeTeX
+  \usepackage{fontspec}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\fi\fi
+
+\usepackage[english,french]{babel}
+\frenchsetup{PartNameFull=false,TocPartNameFull=false}
+\usepackage[a4paper,margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.18}
+\usepackage{needspace}
+\emergencystretch=3em
+\hyphenation{PhishGuard PhiUSIIL TreeSHAP HistGradientBoosting RandomForest ExtraTrees}
+
+% Mathématiques
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\numberwithin{equation}{chapter}
+
+% Typographie et couleurs sobres (noir, gris, bleu foncé)
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{EMPBlue}{RGB}{15,44,89}
+\definecolor{EMPGray}{RGB}{75,85,99}
+\definecolor{EMPCodeBg}{RGB}{248,250,252}
+\definecolor{EMPBorder}{RGB}{203,213,225}
+
+% Graphiques, tableaux et unités
+\usepackage{graphicx}
+\graphicspath{{figures/}{../captures/}{../diagrams/}{../../reports/figures/}}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{siunitx}
+\sisetup{
+  locale = FR,
+  detect-all,
+  group-separator = {\,},
+  group-minimum-digits = 4
+}
+\usepackage{caption}
+\usepackage{subcaption}
+\captionsetup{
+  font=small,
+  labelfont={bf,color=EMPBlue},
+  justification=centering
+}
+
+% Diagrammes vectoriels
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Algorithmes et code
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\floatname{algorithm}{Algorithme}
+\usepackage{listings}
+\lstset{
+  backgroundcolor=\color{EMPCodeBg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{EMPBlue}\bfseries,
+  commentstyle=\color{EMPGray}\itshape,
+  stringstyle=\color{teal},
+  frame=single,
+  rulecolor=\color{EMPBorder},
+  breaklines=true,
+  numbers=left,
+  numberstyle=\tiny\color{EMPGray},
+  tabsize=2,
+  showstringspaces=false
+}
+
+% En-têtes et pieds de page sobres
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{EMPGray}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{EMPGray}PROJ-IASD01 — PhishGuard}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Titres de chapitres sobres
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{EMPBlue}}
+  {\chaptertitlename\ \thechapter}{10pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-24pt}{10pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{EMPBlue}}{\thesection}{1em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt plus 1pt}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{black}}{\thesubsection}{1em}{}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{3pt plus 1pt}
+
+% Espacement équilibré des flottants
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+% Bibliographie BibLaTeX + Biber (IEEE)
+\usepackage[backend=biber,style=ieee,sorting=none,maxbibnames=6]{biblatex}
+\addbibresource{references.bib}
+\usepackage{csquotes}
+
+% Hyperliens et références croisées
+\usepackage[
+  colorlinks=true,
+  linkcolor=EMPBlue,
+  citecolor=EMPBlue,
+  urlcolor=EMPBlue,
+  bookmarksnumbered=true
+]{hyperref}
+\def\UrlBreaks{\do\/\do\_\do\-\do\.}
+\usepackage[french]{cleveref}
+
+% Environnements théoriques et encadrés sobres
+\newtheorem{definition}{Définition}[chapter]
+\newtheorem{proposition}{Proposition}[chapter]
+\newtheorem{remark}{Remarque}[chapter]

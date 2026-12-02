@@ -1,0 +1,64 @@
+\begingroup\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{longtable}{rlllrrr}
+\caption{Dictionnaire des 50 variables numériques du corpus PhiUSIIL (complété des 6 colonnes textuelles/cible).} \\
+\toprule
+\# & Variable & Famille & Type & Uniques & Min & Max \\
+\midrule
+\endfirsthead
+\toprule
+\# & Variable & Famille & Type & Uniques & Min & Max \\
+\midrule
+\endhead
+1 & \texttt{URLLength} & URL\_ONLY & \texttt{int64} & 482 & 13,000 & 6097,00 \\
+2 & \texttt{DomainLength} & URL\_ONLY & \texttt{int64} & 101 & 4,000 & 110,00 \\
+3 & \texttt{IsDomainIP} & URL\_ONLY & \texttt{int64} & 2 & 0,000 & 1,00 \\
+4 & \texttt{TLDLength} & URL\_ONLY & \texttt{int64} & 12 & 2,000 & 13,00 \\
+5 & \texttt{NoOfSubDomain} & URL\_ONLY & \texttt{int64} & 10 & 0,000 & 10,00 \\
+6 & \texttt{HasObfuscation} & URL\_ONLY & \texttt{int64} & 2 & 0,000 & 1,00 \\
+7 & \texttt{NoOfObfuscatedChar} & URL\_ONLY & \texttt{int64} & 20 & 0,000 & 447,00 \\
+8 & \texttt{ObfuscationRatio} & URL\_ONLY & \texttt{float64} & 146 & 0,000 & 0,35 \\
+9 & \texttt{NoOfLettersInURL} & URL\_ONLY & \texttt{int64} & 421 & 0,000 & 5191,00 \\
+10 & \texttt{LetterRatioInURL} & URL\_ONLY & \texttt{float64} & 709 & 0,000 & 0,93 \\
+11 & \texttt{NoOfDegitsInURL} & URL\_ONLY & \texttt{int64} & 182 & 0,000 & 2011,00 \\
+12 & \texttt{DegitRatioInURL} & URL\_ONLY & \texttt{float64} & 575 & 0,000 & 0,68 \\
+13 & \texttt{NoOfEqualsInURL} & URL\_ONLY & \texttt{int64} & 25 & 0,000 & 176,00 \\
+14 & \texttt{NoOfQMarkInURL} & URL\_ONLY & \texttt{int64} & 5 & 0,000 & 4,00 \\
+15 & \texttt{NoOfAmpersandInURL} & URL\_ONLY & \texttt{int64} & 31 & 0,000 & 149,00 \\
+16 & \texttt{NoOfOtherSpecialCharsInURL} & URL\_ONLY & \texttt{int64} & 74 & 0,000 & 499,00 \\
+17 & \texttt{SpacialCharRatioInURL} & URL\_ONLY & \texttt{float64} & 240 & 0,000 & 0,40 \\
+18 & \texttt{IsHTTPS} & URL\_ONLY & \texttt{int64} & 2 & 0,000 & 1,00 \\
+19 & \texttt{LineOfCode} & PAGE\_FEATURES & \texttt{int64} & 10\,738 & 2,000 & 442666,00 \\
+20 & \texttt{LargestLineLength} & PAGE\_FEATURES & \texttt{int64} & 26\,178 & 22,000 & 13975732,00 \\
+21 & \texttt{HasTitle} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+22 & \texttt{HasFavicon} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+23 & \texttt{Robots} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+24 & \texttt{IsResponsive} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+25 & \texttt{NoOfURLRedirect} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+26 & \texttt{NoOfSelfRedirect} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+27 & \texttt{HasDescription} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+28 & \texttt{NoOfPopup} & PAGE\_FEATURES & \texttt{int64} & 115 & 0,000 & 602,00 \\
+29 & \texttt{NoOfiFrame} & PAGE\_FEATURES & \texttt{int64} & 119 & 0,000 & 1602,00 \\
+30 & \texttt{HasExternalFormSubmit} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+31 & \texttt{HasSocialNet} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+32 & \texttt{HasSubmitButton} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+33 & \texttt{HasHiddenFields} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+34 & \texttt{HasPasswordField} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+35 & \texttt{Bank} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+36 & \texttt{Pay} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+37 & \texttt{Crypto} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+38 & \texttt{HasCopyrightInfo} & PAGE\_FEATURES & \texttt{int64} & 2 & 0,000 & 1,00 \\
+39 & \texttt{NoOfImage} & PAGE\_FEATURES & \texttt{int64} & 992 & 0,000 & 8956,00 \\
+40 & \texttt{NoOfCSS} & PAGE\_FEATURES & \texttt{int64} & 209 & 0,000 & 35820,00 \\
+41 & \texttt{NoOfJS} & PAGE\_FEATURES & \texttt{int64} & 253 & 0,000 & 6957,00 \\
+42 & \texttt{NoOfSelfRef} & PAGE\_FEATURES & \texttt{int64} & 1\,374 & 0,000 & 27397,00 \\
+43 & \texttt{NoOfEmptyRef} & PAGE\_FEATURES & \texttt{int64} & 296 & 0,000 & 4887,00 \\
+44 & \texttt{NoOfExternalRef} & PAGE\_FEATURES & \texttt{int64} & 1\,191 & 0,000 & 27516,00 \\
+45 & \texttt{URLSimilarityIndex} & DERIVED\_FEATURES & \texttt{float64} & 36\,350 & 0,156 & 100,00 \\
+46 & \texttt{CharContinuationRate} & DERIVED\_FEATURES & \texttt{float64} & 898 & 0,000 & 1,00 \\
+47 & \texttt{TLDLegitimateProb} & DERIVED\_FEATURES & \texttt{float64} & 465 & 0,000 & 0,52 \\
+48 & \texttt{URLCharProb} & DERIVED\_FEATURES & \texttt{float64} & 227\,293 & 0,001 & 0,09 \\
+49 & \texttt{DomainTitleMatchScore} & DERIVED\_FEATURES & \texttt{float64} & 152 & 0,000 & 100,00 \\
+50 & \texttt{URLTitleMatchScore} & DERIVED\_FEATURES & \texttt{float64} & 497 & 0,000 & 100,00 \\
+\bottomrule
+\end{longtable}
+\endgroup

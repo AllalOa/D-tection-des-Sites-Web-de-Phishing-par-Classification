@@ -1,0 +1,207 @@
+% chapters/chapter06_results.tex — Chapitre VI : Résultats, calibration, robustesse et explicabilité
+\chapter{Résultats, calibration, robustesse et explicabilité}
+\label{ch:results}
+
+Ce chapitre constitue le cœur scientifique du mémoire. Il présente successivement la comparaison des modèles sur les cinq protocoles, la calibration probabiliste hors-pli, les politiques de décision, les études critiques de robustesse (incluant les résultats défavorables) et l'explicabilité TreeSHAP.
+
+% ============================================================================
+\section{Comparaison des modèles et performances expérimentales}
+\label{sec:res_benchmark}
+% ============================================================================
+
+\subsection{Vue d'ensemble des cinq protocoles (\textbf{A} à \textbf{D})}
+Sur les protocoles incluant des variables HTML (\textbf{A} : \num{50} variables, \textbf{B} : \num{44} variables, \textbf{B'} : \num{38} variables), \texttt{RandomForest} obtient des scores quasi parfaits sur le jeu de test ($\text{AP} = 1{,}00000$ en \textbf{A} et \textbf{B}, $\text{AP} = 0{,}999996$ en \textbf{B'} avec \num{13} FP et \num{10} FN ; résultats complets à l'Annexe~\ref{app:statistical_results}). Comme démontré au Chapitre~\ref{ch:dataset}, ces scores exploitent la disponibilité post-téléchargement des descripteurs DOM et ne sont pas représentatifs d'un filtrage passif hors-ligne.
+
+\subsection{Benchmark étendu sur les protocoles hors-ligne \textbf{C} et \textbf{D}}
+Le Tableau~\ref{tab:ml_bench} synthétise les performances sur le jeu de test disjoint ($N = \MetricTestRows$) des trois familles ensemblistes optimisées par \texttt{GridSearchCV} sur les protocoles opérationnels~\textbf{C} (\num{18} \texttt{URL\_ONLY}) et~\textbf{D} (\num{10} \texttt{HOST\_ONLY}). Les résultats détaillés des \num{10} modèles (incluant \texttt{LogisticRegression}, \texttt{DecisionTree}, \texttt{KNN}, \texttt{LinearSVC}, \texttt{SVC\_RBF}, \texttt{DummyClassifier} et \texttt{PrefixRule}) figurent à l'Annexe~\ref{app:statistical_results}.
+
+\begin{table}[htbp]
+\centering
+\caption{Benchmark étendu sur le jeu de test disjoint ($N = \MetricTestRows$) pour les protocoles hors-ligne C et D.}
+\label{tab:ml_bench}
+\small
+\input{tables/generated/tab_ml_benchmark_extended}
+\end{table}
+
+Sur le protocole~\textbf{C}, \texttt{HistGradientBoosting} surpasse \texttt{RandomForest} sur l'ensemble des critères :
+\begin{itemize}
+  \item \textbf{Qualité de classement et de décision :} $\text{AP} = \MetricHGBCPrAuc{}$ (contre \MetricRFCPrAuc{}), $\text{ROC-AUC} = \MetricHGBCRocAuc{}$, $F_1 = \MetricHGBCFOne{}$ (contre \MetricRFCFOne{}), avec une réduction des faux positifs de \MetricRFCFP{} à \textbf{\MetricHGBCFP{}} ($-25{,}8\,\si{\percent}$) et des faux négatifs de \MetricRFCFN{} à \textbf{\MetricHGBCFN{}}.
+  \item \textbf{Efficience opérationnelle :} grâce au regroupement par histogrammes et à la faible profondeur des arbres ($d_{\max}=12$, $M=150$), la latence d'inférence unitaire chute de \MetricRFCLatencyMs{}\,\si{ms} à \textbf{\MetricHGBCLatencyMs{}\,\si{ms}} (accélération de \textbf{\MetricHGBSpeedup{}$\times$}) et la taille disque compressée passe de \MetricRFCSizeMB{}\,Mo à \textbf{\MetricHGBCSizeMB{}\,Mo} (à distinguer de l'empreinte RAM après chargement en mémoire).
+\end{itemize}
+
+Sur le protocole~\textbf{D} (nom d'hôte seul, sans schéma ni préfixe \texttt{www.}), les performances plafonnent autour de $\text{AP} = 0{,}85957$ (\texttt{HistGradientBoosting}) et $0{,}85852$ (\texttt{RandomForest}), avec \num{1649} à \num{1657} faux positifs et \num{7194} à \num{7202} faux négatifs. Cela confirme que le nom d'hôte isolé, privé du chemin et du protocole, ne suffit pas à atteindre une haute sensibilité sans générer un taux d'erreur élevé.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{roc_pr_comparison_C_D.png}
+  \caption{Courbes ROC et Précision--Rappel comparées (C et D).}
+  \label{fig:roc_pr_cd}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{learning_curve_C_RandomForest.png}
+  \caption{Courbe d'apprentissage de \texttt{RandomForest} (Exp. C).}
+  \label{fig:lc_c}
+\end{subfigure}
+\caption{Courbes ROC/PR comparatives et convergence de l'apprentissage sur l'expérience~C.}
+\label{fig:curves_cd}
+\end{figure}
+
+\paragraph{Analyse des erreurs (Tableau~\ref{tab:error_breakdown}).}
+Dans les deux protocoles~\textbf{C} et~\textbf{D}, \textbf{\SI{100,0}{\percent} des faux positifs} (\num{62} en~C, \num{1649} en~D) appartiennent au préfixe \texttt{https://www.}. Inversement, en~C, \num{45,50}\,\% des \num{189} faux négatifs (soit \num{86} URL de phishing) utilisent aussi \texttt{https://www.}, illustrant la difficulté intrinsèque des cas mimétiques dépourvus de chemin.
+
+\begin{table}[htbp]
+\centering
+\caption{Ventilation structurelle des faux positifs (FP) et faux négatifs (FN) sur le jeu de test (C et D).}
+\label{tab:error_breakdown}
+\small
+\input{tables/generated/tab_error_breakdown}
+\end{table}
+
+% ============================================================================
+\section{Calibration probabiliste hors-pli (OOF)}
+\label{sec:res_calibration}
+% ============================================================================
+
+Un score brut issu d'un classifieur ensembliste ne correspond pas nécessairement à une probabilité fréquentiste fiable. Dans \texttt{src/ml\_benchmark.py}, deux méthodes sont ajustées exclusivement sur les prédictions \emph{Out-of-Fold} (OOF) de \texttt{GroupKFold} :
+\begin{enumerate}
+  \item \textbf{Platt Scaling (sigmoïde)~\cite{platt1999probabilistic} :} ajuste une régression logistique $P(y=1 \mid s) = \sigma(a s + b)$ sur le score brut (ou logit), préservant strictement le classement des scores lorsque $a > 0$.
+  \item \textbf{Régression isotonique~\cite{zadrozny2002transforming} :} ajuste par l'algorithme \emph{Pool Adjacent Violators} (PAV) une fonction croissante en escalier minimisant $\sum_i (y_i - g(s_i))^2$. Cette souplesse annule mécaniquement l'ECE sur les données OOF ayant servi à l'ajustement ($\text{ECE}_{\text{OOF}} = 0$), ce qui justifie une vérification indépendante hors pli avant déploiement.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Évaluation de la calibration OOF (Platt vs Isotonique) sur les protocoles C et D.}
+\label{tab:calibration_summary}
+\small
+\input{tables/generated/tab_calibration_summary}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.84\textwidth]{calibration_curves_C_D.png}
+\caption{Diagrammes de fiabilité (\emph{reliability diagrams}) avant et après calibration pour C et D.}
+\label{fig:cal_curves}
+\end{figure}
+
+Le Tableau~\ref{tab:calibration_summary} et la Figure~\ref{fig:cal_curves} montrent que sur l'expérience~\textbf{C}, la calibration isotonique réduit l'ECE sur le jeu de test d'un facteur $6{,}5\times$ pour \texttt{RandomForest} ($\MetricRFCEceRaw \to \MetricRFCEceIso$) et d'un facteur $4{,}0\times$ pour \texttt{HistGradientBoosting} ($\MetricHGBCEceRaw \to \MetricHGBCEceIso$), avec un score de Brier amélioré à \num{0,004239}. L'audit sur pli OOF indépendant (\texttt{calibration\_independent\_check.csv}) confirme l'absence de surajustement du calibrateur ($\text{ECE}_{\text{indép}} = 0{,}000516$ pour HGB). En revanche, sur l'expérience~\textbf{D}, la calibration reste limitée par le faible pouvoir séparateur intrinsèque du nom d'hôte (Brier $\approx 0{,}136$) et ne corrige pas un éventuel décalage de distribution (\emph{covariate shift}) hors PhiUSIIL.
+
+% ============================================================================
+\section{Politiques de décision et choix de seuils}
+\label{sec:res_thresholds}
+% ============================================================================
+
+Le choix du seuil $\tau$ dépend du compromis asymétrique entre le coût d'un faux négatif (laisser passer un phishing) et celui d'un faux positif (bloquer un site légitime). Sélectionnés exclusivement sur les prédictions OOF d'entraînement (\texttt{threshold\_oof\_analysis\_C\_D.csv}, Tableau~\ref{tab:thresholds}), trois régimes se dégagent :
+\begin{itemize}
+  \item \textbf{Protocole C :} le seuil optimal F1 ($\tau = 0{,}5600$) réduit légèrement les FP de \num{62} à \num{52} ($F_1 = 0{,}99385$) par rapport au seuil standard $\tau = 0{,}5000$.
+  \item \textbf{Protocole D :} au seuil standard ($\tau = 0{,}50$), les \num{1649} FP pénalisent l'usage en blocage automatique. La politique \emph{Haute Précision} ($\tau = \MetricHighPrecThreshDOOF{}$ dans le benchmark OOF du Tableau~\ref{tab:thresholds}, proche du seuil $\tau = \MetricHighPrecThreshD$ archivé dans \texttt{model\_metadata\_D.json}, ciblant $\text{Précision}_{\text{OOF}} \ge 0{,}99$) ramène les faux positifs à \textbf{\num{91}} ($\text{Précision} = 0{,}99041$), au prix d'une chute du rappel à $0{,}47392$ (\num{10430} FN).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Impact des politiques de seuil sélectionnées en OOF sur le jeu de test (\texttt{RandomForest}).}
+\label{tab:thresholds}
+\small
+\input{tables/generated/tab_threshold_oof}
+\end{table}
+
+% ============================================================================
+\section{Études de robustesse et analyse des résultats défavorables}
+\label{sec:res_robustness}
+% ============================================================================
+
+Afin de ne masquer aucune vulnérabilité, quatre audits de robustesse ont été conduits dans \texttt{src/robustness.py} :
+
+\paragraph{1. Étude d'ablation et chute sur le sous-groupe critique $G_2$ (Tableau~\ref{tab:ablation} et~\ref{tab:g2}).}
+Le jeu de test se divise en $G_1$ (sans \texttt{https://www.}, \num{19626} phishing, $0$ légitime) et $G_2$ (avec \texttt{https://www.}, \MetricGTwoTotal{} URL dont \MetricGTwoPhish{} phishing et \num{27052} légitimes). Sur $G_2$, l'heuristique \texttt{PrefixRule} échoue totalement ($\text{AP} = 0{,}0073$, $F_1 = 0{,}000$). Les modèles ML de l'expérience~\textbf{C} conservent un signal réel, mais leur AP chute brutalement de $\approx 0{,}998$ (global) à \textbf{\MetricGTwoHGBPrAuc{}} (\texttt{HistGradientBoosting}) et \textbf{\MetricGTwoRFPrAuc{}} (\texttt{RandomForest}). L'ablation progressive (\num{18} $\to$ \num{17} sans \texttt{IsHTTPS} $\to$ \num{14} sans préfixe/longueur $\to$ \num{10} ratios seuls, ré-entraînée directement par \texttt{src/robustness.py} d'où \num{61}~FP sur \texttt{C\_full\_18 (RF)} contre \num{62}~FP pour le modèle gelé \texttt{GridSearchCV}) entraîne un effondrement de l'AP globale à $0{,}81553$ et de l'AP sur $G_2$ à $0{,}19284$.
+
+\begin{table}[htbp]
+\centering
+\caption{Étude d'ablation progressive des variables sur l'expérience C et comparaison avec D.}
+\label{tab:ablation}
+\small
+\input{tables/generated/tab_ablation}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Performances détaillées sur le sous-groupe critique $G_2$ (\texttt{https://www.}, $N = \MetricGTwoTotal$).}
+\label{tab:g2}
+\small
+\input{tables/generated/tab_subgroup_g2}
+\end{table}
+
+\paragraph{2. Sensibilité aux perturbations syntaxiques d'URL (Tableau~\ref{tab:sensitivity}).}
+Sur \num{1000} URL de test, la mise en majuscules du nom d'hôte (\texttt{uppercase\_host}, invariant DNS strict) produit \textbf{\SI{0,00}{\percent} de basculement}. En revanche, l'ajout ou le retrait du slash final (\texttt{toggle\_root\_slash} sur \num{862} URL racines) provoque \textbf{\MetricSlashFlipRF\,\si{\percent}} de basculements pour \texttt{RandomForest} (\MetricSlashFlipHGB\,\si{\percent} pour HGB), dont \SI{97,03}{\percent} des URL légitimes basculant vers phishing. La suppression du préfixe \texttt{www.} (\texttt{strip\_www\_prefix}) induit \MetricWwwFlipRF\,\si{\percent} de basculements. Il convient de noter que certaines transformations (comme \texttt{force\_https\_scheme}) ne sont pas sémantiquement équivalentes en sécurité ; ces résultats traduisent un \textbf{biais de collecte} de PhiUSIIL (aucune URL légitime avec slash final ou sans \texttt{www.}) couplé à une sensibilité aux seuils d'arbres, et interdisent de généraliser la performance globale de $0{,}998$ à des URL réelles dotées de chemins profonds.
+
+\begin{table}[htbp]
+\centering
+\caption{Sensibilité des prédictions aux perturbations syntaxiques sur le protocole C.}
+\label{tab:sensitivity}
+\small
+\input{tables/generated/tab_url_sensitivity}
+\end{table}
+
+\paragraph{3. Généralisation par hôte vs domaine enregistrable PSL (Tableau~\ref{tab:psl}).}
+Sur \num{5} graines aléatoires, le découpage par \texttt{Host} laisse subsister un chevauchement moyen d'environ \num{1560} domaines enregistrables (\emph{eTLD+1}) entre entraînement et test. L'application d'un découpage strict par \texttt{RegistrableDomain\_PSL} ($0$ chevauchement) confirme la stabilité du protocole~\textbf{C} ($\text{AP} = 0{,}99793 \pm 0{,}00023$), mais révèle une baisse modérée sur~\textbf{D} ($\text{AP} : 0{,}8588 \to 0{,}8443$).
+
+\begin{table}[htbp]
+\centering
+\caption{Comparaison multi-graines (5 graines) entre découpage par \texttt{Host} et par \emph{eTLD+1} (PSL).}
+\label{tab:psl}
+\small
+\input{tables/generated/tab_psl_splits}
+\end{table}
+
+\paragraph{4. Limitation majeure de validité externe.}
+Aucune évaluation sur un corpus externe indépendant (tel que PhishTank, OpenPhish ou Tranco) n'a été réalisée dans ce projet ; toutes les métriques rapportées demeurent internes au split PhiUSIIL.
+
+% ============================================================================
+\section{Explicabilité TreeSHAP : théorie, vérification et exemple}
+\label{sec:res_shap}
+% ============================================================================
+
+Issu de la théorie des jeux coopératifs, le cadre SHAP~\cite{lundberg2017unified} attribue à chaque descripteur $i \in \{1, \dots, p\}$ sa contribution marginale moyenne sur toutes les coalitions $S \subseteq F \setminus \{i\}$ :
+\begin{equation}
+  \phi_i(\mathbf{x}) = \sum_{S \subseteq F \setminus \{i\}} \frac{|S|!\,(|F| - |S| - 1)!}{|F|!} \Bigl[ f_{S \cup \{i\}}(\mathbf{x}_{S \cup \{i\}}) - f_S(\mathbf{x}_S) \Bigr].
+\end{equation}
+L'algorithme \textbf{TreeSHAP}~\cite{lundberg2020local} calcule ces valeurs de manière exacte en temps polynomial en exploitant la structure des arbres. Dans \texttt{src/explain.py}, la correspondance exacte des noms de colonnes après le \texttt{ColumnTransformer} (\texttt{get\_feature\_names\_out()}) garantit l'alignement des attributions, et deux espaces de sortie sont distingués :
+\begin{itemize}
+  \item \textbf{Espace probabilité (\texttt{RandomForest}) :} l'additivité exacte vérifie
+  \begin{equation}
+    \hat{p}_{\text{RF}}(\mathbf{x}) = \phi_0 + \sum_{i=1}^{p} \phi_i(\mathbf{x}).
+  \end{equation}
+  \item \textbf{Espace \emph{log-odds} (\texttt{HistGradientBoosting}) :} les valeurs SHAP s'additionnent sur la marge logistique brute $F_M(\mathbf{x})$, puis la probabilité brute du modèle est reconstruite par la fonction sigmoïde :
+  \begin{equation}
+    F_M(\mathbf{x}) = \phi_0 + \sum_{i=1}^{p} \phi_i(\mathbf{x}), \qquad \hat{p}_{\text{HGB}}(\mathbf{x}) = \sigma\bigl(F_M(\mathbf{x})\bigr) = \frac{1}{1 + \exp\bigl(-(\phi_0 + \sum_{i=1}^{p} \phi_i(\mathbf{x}))\bigr)}.
+  \end{equation}
+\end{itemize}
+Les tests unitaires (\texttt{tests/test\_explain.py}) vérifient systématiquement que l'erreur de reconstruction $|\hat{p}_{\text{reconstruit}} - \hat{p}_{\text{modèle}}|$ est inférieure à $10^{-6}$. Notons que les explications SHAP portent sur la sortie \emph{brute} du modèle (avant calibration isotonique) et constituent une décomposition corrélative locale, et non une preuve de causalité.
+
+\paragraph{Exemple numérique pédagogique (HGB en espace \emph{log-odds}).}
+Considérons une URL fictive en HTTP avec $4$ sous-domaines et $2$ paramètres de requête. Supposons $\phi_0 = -0{,}30$ et les contributions principales $\phi_{\text{IsHTTPS}} = +2{,}10$, $\phi_{\text{URLLength}} = +1{,}45$, $\phi_{\text{NoOfSubDomain}} = +0{,}85$, la somme des autres attributs valant $+0{,}10$. Le score additif vaut $F_M(\mathbf{x}) = -0{,}30 + 2{,}10 + 1{,}45 + 0{,}85 + 0{,}10 = +4{,}20$, soit une probabilité prédite $\hat{p}_{\text{HGB}} = (1 + e^{-4{,}20})^{-1} \approx 0{,}9852$ (classe phishing).
+
+\paragraph{Explicabilité globale vs importance par permutation (Tableau~\ref{tab:shap_c} et Figure~\ref{fig:shap_global}).}
+Sur l'expérience~\textbf{C} ($n = 500$ échantillons stratifiés), \texttt{IsHTTPS} ($\overline{|\phi_i|} = \MetricShapCIsHTTPS{}$, permutation $= 0{,}1814$) et \texttt{URLLength} ($\overline{|\phi_i|} = 0{,}1057$, permutation $= 0{,}1361$) dominent nettement, suivis de \texttt{LetterRatioInURL} et \texttt{NoOfLettersInURL}. Sur l'expérience~\textbf{D}, \texttt{HostNoOfSubDomain} ($\overline{|\phi_i|} = \MetricShapDHostSub$) et \texttt{HostLength} ($0{,}0521$) prennent la tête.
+
+\begin{table}[htbp]
+\centering
+\caption{Importance globale TreeSHAP ($\overline{|\phi_i|}$) et importance par permutation (AP) sur l'expérience~C.}
+\label{tab:shap_c}
+\small
+\input{tables/generated/tab_shap_global_C}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.84\textwidth]{shap_global_importance_C_D.png}
+\caption{Comparaison de l'importance globale TreeSHAP sur les protocoles hors-ligne C et D ($n = 500$).}
+\label{fig:shap_global}
+\end{figure}
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+Les résultats établissent que \texttt{HistGradientBoosting} sur le protocole~\textbf{C} offre le meilleur compromis précision/latence/calibration sur le split interne de PhiUSIIL, tout en mettant à nu la fragilité structurelle sur le sous-groupe $G_2$ et face aux perturbations syntaxiques. Le chapitre suivant présente l'architecture logicielle et l'interface Web \AppName{} exposant ces analyses.

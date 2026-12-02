@@ -1,0 +1,24 @@
+% appendices/statistical_results.tex — Annexe C : Résultats statistiques et métriques détaillées
+\chapter{Résultats statistiques et métriques détaillées}
+\label{app:statistical_results}
+
+Cette annexe rassemble les \num{62} tests statistiques formels archivés dans \nolinkurl{formal_statistical_tests.csv}, l'ensemble des métriques de test sur les cinq protocoles (\textbf{A}--\textbf{D}) et l'importance globale TreeSHAP sur l'expérience~\textbf{D}.
+
+\section{Table complète des 62 tests statistiques}
+\footnotesize
+\input{tables/generated/tab_stats_all_62}
+\normalsize
+
+\section{Métriques détaillées sur le jeu de test (\textbf{A} à \textbf{D})}
+\footnotesize
+\input{tables/generated/tab_test_metrics_all_exp}
+\normalsize
+
+\section{Importance globale TreeSHAP sur l'expérience D}
+\begin{table}[htbp]
+\centering
+\caption{Importance globale TreeSHAP ($\overline{|\phi_i|}$) sur l'expérience D (\texttt{HOST\_ONLY}, $n = 500$).}
+\label{tab:shap_d}
+\small
+\input{tables/generated/tab_shap_global_D}
+\end{table}

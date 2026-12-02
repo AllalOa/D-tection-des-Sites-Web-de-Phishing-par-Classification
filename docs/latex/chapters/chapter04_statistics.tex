@@ -1,0 +1,115 @@
+% chapters/chapter04_statistics.tex — Chapitre IV : Analyse statistique et validation des hypothèses
+\chapter{Analyse statistique et validation des hypothèses}
+\label{ch:statistics}
+
+Ce chapitre détaille les \textbf{\num{62} tests statistiques formels} exécutés dans \texttt{src/analytics.py} et archivés dans \texttt{reports/tables/formal\_statistical\_tests.csv}. Pour chaque famille de tests, nous explicitons les hypothèses $H_0$ et $H_1$, les conditions d'application, les formules mathématiques, les corrections de multiplicité, les tailles d'effet et l'analyse de sensibilité à une observation par hôte.
+
+\section{Précautions méthodologiques sur grand échantillon}
+\label{sec:stats_precautions}
+Avec $N = \MetricDedupRows$ observations, la puissance statistique est telle qu'un écart infime et sans portée opérationnelle produit une \emph{p-value} extrêmement faible. Il convient donc de respecter trois règles d'interprétation :
+\begin{enumerate}
+  \item \textbf{Significativité vs importance pratique :} toute décision scientifique repose conjointement sur la \emph{p-value} ajustée (seuil $\alpha = 0{,}01$) et sur une \textbf{taille d'effet} normalisée ($|r|$, $V$ de Cramér, $\eta^2_H$, $\omega^2$).
+  \item \textbf{Sous-dépassement numérique (\emph{underflow}) :} lorsque la statistique de test excède la précision \texttt{float64} ($\approx 10^{-308}$), les logiciels affichent \texttt{0.0}. Mathématiquement, une \emph{p-value} n'est jamais nulle ; nous la notons rigoureusement $< 10^{-300}$.
+  \item \textbf{Correction des comparaisons multiples ($m = 62$) :} pour maîtriser l'inflation du risque de faux positifs, chaque \emph{p-value} brute est corrigée par la procédure de \textbf{Bonferroni} ($p_{\text{Bonf}} = \min(1, m \cdot p)$, contrôle du FWER) et par la procédure de \textbf{Benjamini--Hochberg}~\cite{benjamini1995controlling} (contrôle du FDR au niveau $\alpha = 0{,}01$).
+\end{enumerate}
+
+\section{Famille 1 : Tests de normalité (Shapiro--Wilk et D'Agostino--Pearson)}
+\label{sec:stats_normality}
+\paragraph{Question, hypothèses et conditions d'application.}
+Les variables numériques continues suivent-elles une loi normale $\mathcal{N}(\mu, \sigma^2)$ ? $H_0$ postule la normalité ; $H_1$ postule un écart significatif. Ces tests supposent des observations continues et indépendantes : ici, les variables de comptage présentent de nombreux \emph{ex-aequo} (discrétisation entière) et une légère dépendance intra-hôte ($1{,}19$ URL/hôte en phishing), ce qui renforce la valeur informative des indicateurs d'asymétrie et d'aplatissement en complément des \emph{p-values}. Le test de Shapiro--Wilk~\cite{shapiro1965analysis} étant borné par \texttt{scipy} à $n \le 5\,000$, il est appliqué sur un échantillon stratifié ($n = 5\,000$) et complété par le test omnibus $K^2$ de D'Agostino--Pearson sur l'intégralité du corpus ($N = \MetricDedupRows$).
+
+\paragraph{Formules et résultats.}
+La statistique $W$ de Shapiro--Wilk compare la variance estimée par régression des quantiles ordonnés $x_{(i)}$ à la variance empirique :
+\begin{equation}
+  W = \frac{\bigl(\sum_{i=1}^{n} a_i x_{(i)}\bigr)^2}{\sum_{i=1}^{n} (x_i - \bar{x})^2},
+\end{equation}
+tandis que $K^2 = Z_1^2(\text{skewness}) + Z_2^2(\text{kurtosis})$ suit asymptotiquement une loi $\chi^2_2$ sous $H_0$. Sur les quatre variables testées (\texttt{URLLength}, \texttt{URLSimilarityIndex}, \texttt{LineOfCode}, \texttt{DomainLength}), $H_0$ est systématiquement rejetée :
+\begin{itemize}
+  \item \texttt{URLLength} : $W = 0{,}3606$ ($p_{\text{FDR}} = 1{,}56 \times 10^{-85}$), $K^2 = 759\,477{,}5$ ($p_{\text{FDR}} < 10^{-300}$) ;
+  \item \texttt{LineOfCode} : $W = 0{,}2075$ ($p_{\text{FDR}} = 2{,}15 \times 10^{-90}$), $K^2 = 757\,651{,}3$ ($p_{\text{FDR}} < 10^{-300}$) ;
+  \item \texttt{URLSimilarityIndex} : $W = 0{,}7482$ ($p_{\text{FDR}} = 5{,}24 \times 10^{-66}$), $K^2 = 30\,076{,}6$ ($p_{\text{FDR}} < 10^{-300}$) ;
+  \item \texttt{DomainLength} : $W = 0{,}7840$ ($p_{\text{FDR}} = 1{,}09 \times 10^{-62}$), $K^2 = 131\,209{,}8$ ($p_{\text{FDR}} < 10^{-300}$).
+\end{itemize}
+\emph{Décision :} rejet unanime de la normalité, justifiant l'emploi de tests non-paramétriques pour les comparaisons inter-classes.
+
+\section{Famille 2 : Homoscédasticité et comparaisons multi-TLD (Levene, Kruskal--Wallis, ANOVA)}
+\label{sec:stats_multigroup}
+\paragraph{Question, hypothèses et conditions d'application.}
+Les distributions de \texttt{URLLength} et \texttt{DomainLength} diffèrent-elles selon les $k=5$ principaux TLD (\texttt{.com}, \texttt{.org}, \texttt{.net}, \texttt{.app}, \texttt{.uk}, soit $N = 151\,112$) ? $H_0$ postule l'égalité des distributions (Kruskal--Wallis) ou des moyennes (ANOVA) et l'homogénéité des variances (test de Levene centré sur la médiane, dit de Brown--Forsythe, robuste aux distributions asymétriques). L'ANOVA paramétrique exige la normalité des résidus et l'homoscédasticité ; en cas de violation conjointe avec des effectifs de groupes déséquilibrés, le test non-paramétrique de Kruskal--Wallis (avec correction pour les rangs ex-aequo) fait autorité, en testant la dominance stochastique entre distributions plutôt qu'un strict décalage de médiane sous hétéroscédasticité.
+
+\paragraph{Formules.}
+La statistique $H$ de Kruskal--Wallis~\cite{kruskal1952use} sur les rangs moyens $\bar{R}_g$ des $k$ groupes s'écrit (avant facteur correctif des ex-aequo $1 - \sum_j (t_j^3 - t_j)/(N^3 - N)$ appliqué par \texttt{scipy}) :
+\begin{equation}
+  H = \frac{12}{N(N+1)} \sum_{g=1}^{k} n_g \bar{R}_g^2 - 3(N+1), \qquad \eta^2_H = \frac{H - k + 1}{N - k}.
+\end{equation}
+Pour l'ANOVA à un facteur, la taille d'effet non biaisée $\omega^2$ est donnée par :
+\begin{equation}
+  \omega^2 = \frac{\text{SS}_{\text{inter}} - (k - 1)\,\text{MS}_{\text{intra}}}{\text{SS}_{\text{total}} + \text{MS}_{\text{intra}}}.
+\end{equation}
+
+\paragraph{Résultats vérifiés et limites.}
+Pour \texttt{URLLength}, le test de Levene rejette nettement l'homoscédasticité ($F = 101{,}7$, $p = 1{,}30 \times 10^{-86}$). La normalité et l'égalité des variances étant toutes deux violées, l'ANOVA à un facteur ($F = 169{,}63$, $p_{\text{FDR}} = 3{,}85 \times 10^{-145}$, $\omega^2 = 0{,}0044$) n'est rapportée qu'à titre indicatif ; le test non-paramétrique de Kruskal--Wallis rejette également $H_0$ ($H = 5\,898{,}63$, $p_{\text{FDR}} < 10^{-300}$, $\eta^2_H = 0{,}0390$). Un constat similaire vaut pour \texttt{DomainLength} (Levene $F = 202{,}5$, $p = 1{,}40 \times 10^{-173}$ ; Kruskal--Wallis $H = 4\,132{,}45$, $p_{\text{FDR}} < 10^{-300}$, $\eta^2_H = 0{,}0273$ ; ANOVA $F = 870{,}09$, $\omega^2 = 0{,}0225$). Dans tous les cas, les tailles d'effet demeurent \textbf{faibles} ($\eta^2_H < 0{,}06$), montrant que le TLD seul n'explique qu'une fraction marginale de la variance de longueur.
+
+\section{Famille 3 : Comparaison inter-classes par Mann--Whitney \texorpdfstring{$U$}{U} (31 variables)}
+\label{sec:stats_mw}
+\paragraph{Question, hypothèses, conditions et taille d'effet.}
+Pour chacune des \num{31} variables continues ou de comptage, $H_0$ postule l'égalité stochastique des distributions entre URL légitimes ($n_0 = \MetricLegitRows$) et phishing ($n_1 = \MetricPhishRows$), soit $\mathbb{P}(X_0 > X_1) = \mathbb{P}(X_1 > X_0)$ sur une échelle au moins ordinale. En présence de nombreux \emph{ex-aequo} sur les comptages discrets, \texttt{scipy} applique la correction de variance pour rangs liés dans l'approximation normale asymptotique. Par ailleurs, la dépendance partielle intra-hôte est évaluée à la Section~\ref{sec:stats_host_sensitivity}.
+
+Le test bilatéral de Mann--Whitney $U$~\cite{mann1947test} repose sur les statistiques symétriques $U_0$ et $U_1$ issues des sommes des rangs $R_0$ et $R_1$ (et vérifiant $U_0 + U_1 = n_0 n_1$) ainsi que sur la corrélation bisériale de rang :
+\begin{equation}
+  U_0 = n_0 n_1 + \frac{n_0(n_0 + 1)}{2} - R_0, \qquad U_1 = n_0 n_1 - U_0, \qquad |r| = \left| 1 - \frac{2U}{n_0 n_1} \right| \in [0, 1].
+\end{equation}
+Puisque $1 - \frac{2U_0}{n_0 n_1} = -\bigl(1 - \frac{2U_1}{n_0 n_1}\bigr)$, la valeur absolue $|r| = \bigl| 1 - \frac{2U}{n_0 n_1} \bigr|$ est rigoureusement invariante au choix de $U = U_0$ (reporté par \texttt{scipy} au Tableau~\ref{tab:mw_top}) ou de $U = U_1$. Notons que lorsque les formes ou dispersions des deux classes diffèrent, le rejet de $H_0$ traduit une différence de distribution (dominance stochastique) et non uniquement un décalage de médiane.
+
+\paragraph{Résultats vérifiés.}
+Le Tableau~\ref{tab:mw_top} présente les \num{12} variables ayant les plus fortes tailles d'effet $|r|$ dans \texttt{formal\_statistical\_tests.csv}. Les variables dérivées et DOM dominent largement (\texttt{URLSimilarityIndex} : $|r| = 0{,}9922$ ; \texttt{LineOfCode} : $|r| = 0{,}9806$ ; \texttt{NoOfImage} : $|r| = 0{,}9593$), tandis que parmi les variables purement lexicales, \texttt{URLLength} ($|r| = 0{,}4634$) et \texttt{NoOfDegitsInURL} ($|r| = 0{,}4553$) obtiennent un effet moyen.
+
+\begin{table}[htbp]
+\centering
+\caption{Principaux résultats des tests de Mann--Whitney $U$ ($N = \MetricDedupRows$, $\alpha = 0{,}01$).}
+\label{tab:mw_top}
+\small
+\input{tables/generated/tab_stats_mann_whitney_top}
+\end{table}
+
+\section{Famille 4 : Indépendance des variables binaires par test du \texorpdfstring{$\chi^2$}{Chi-2} (19 variables)}
+\label{sec:stats_chi2}
+\paragraph{Formules et conditions.}
+Sur les tables de contingence $2 \times 2$ d'effectifs observés $O_{ij}$ et attendus $E_{ij}$ (tous respectant $E_{\min} \ge 206{,}3 \gg 5$), la statistique $\chi^2$ à $1$ degré de liberté et le $V$ de Cramér valent :
+\begin{equation}
+  \chi^2 = \sum_{i,j} \frac{(O_{ij} - E_{ij})^2}{E_{ij}}, \qquad V = \sqrt{\frac{\chi^2}{N \cdot \min(r-1, c-1)}} = \sqrt{\frac{\chi^2}{N}}.
+\end{equation}
+
+\paragraph{Résultats.}
+Le Tableau~\ref{tab:chi2_top} et la Figure~\ref{fig:chi2_plot} confirment une association forte pour \texttt{HasSocialNet} ($V = 0{,}7839$), \texttt{HasCopyrightInfo} ($V = 0{,}7432$), \texttt{HasDescription} ($V = 0{,}6900$) et \texttt{IsHTTPS} ($V = 0{,}6102$), alors que \texttt{IsDomainIP} reste d'ampleur négligeable ($V = 0{,}0602$) malgré une \emph{p-value} ajustée de $1{,}80 \times 10^{-187}$.
+
+\begin{table}[htbp]
+\centering
+\caption{Principaux résultats des tests du $\chi^2$ sur les variables binaires ($N = \MetricDedupRows$).}
+\label{tab:chi2_top}
+\small
+\input{tables/generated/tab_stats_chi2_top}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{phase4_chi2_contingency.png}
+\caption{Classement des variables binaires selon le $V$ de Cramér ($\chi^2$, $N = \MetricDedupRows$).}
+\label{fig:chi2_plot}
+\end{figure}
+
+\section{Analyse de sensibilité à une observation par hôte}
+\label{sec:stats_host_sensitivity}
+Les tests univariés supposent l'indépendance des observations. Or, la classe phishing présentant en moyenne $1{,}19$ URL par hôte, plusieurs lignes peuvent partager un même serveur. Une analyse de sensibilité (\texttt{statistical\_host\_sensitivity.csv}) a donc été exécutée en ne conservant qu'une seule observation par \texttt{Host} unique ($N_{\text{unique}} = \MetricUniqueHosts$, en notant que des sous-domaines distincts d'un même domaine enregistrable \emph{eTLD+1} peuvent encore subsister). Comme l'indique le Tableau~\ref{tab:host_sensitivity}, la hiérarchie des effets demeure stable (écart maximal $|\Delta| = 0{,}0624$ sur \texttt{URLLength}, et $|\Delta| \le 0{,}0033$ sur les variables DOM/dérivées dominantes). L'ensemble complet des \num{62} tests est fourni à l'Annexe~\ref{app:statistical_results}.
+
+\begin{table}[htbp]
+\centering
+\caption{Sensibilité des tailles d'effet entre le corpus dédupliqué ($235\,370$) et 1 observation par hôte ($219\,094$).}
+\label{tab:host_sensitivity}
+\small
+\input{tables/generated/tab_stats_host_sensitivity}
+\end{table}
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+Les \num{62} tests statistiques confirment la non-normalité des descripteurs, quantifient l'ordre de pouvoir discriminant des variables DOM, dérivées et lexicales dans le respect des conditions d'application non-paramétriques, et montrent la stabilité empirique de ces conclusions à l'échelle d'une observation par hôte. Le chapitre suivant détaille la traduction de ces constats en cinq protocoles expérimentaux.

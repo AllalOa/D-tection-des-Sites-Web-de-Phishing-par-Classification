@@ -56,7 +56,7 @@ Accéder ensuite à l'interface dans votre navigateur : **http://127.0.0.1:5000*
    - Test hors ligne d'une URL avec choix du protocole (`C` / `D`), de l'algorithme (`RandomForest` en probabilité ou `HistGradientBoosting` en *log-odds*) et du seuil (`Standard` / `Haute Précision` sur D).
    - **Explicabilité Locale TreeSHAP (`IASD15` / `SIAD14`) :** Décomposition additive exacte avec alignement strict `ColumnTransformer` (espace probabilité pour RF, espace *log-odds* avec $\sigma(\text{logit}) = \hat{p}$ pour HGB), facteurs polarisants, risque calibré isotonique OOF, graphique Waterfall cumulatif et routes API `/api/explain` & `/api/explain/global/<exp>`.
    - **Audit Biais, Ablation & Robustesse (`/limites`, `src/robustness.py`) :** Étude d'ablation (`18 -> 14 -> 10` variables), sensibilité syntaxique sur `1 000` URLs (`63,3%` bascule sur slash final), analyse du sous-groupe critique $G_2$ (`27 252` URLs) et audit multi-graines `Host` vs `RegistrableDomain_PSL`, plus vérification de sensibilité statistique à 1 observation par hôte (`219 094` hôtes).
-   - **Rapport Académique Reproductible :** `python scripts/generate_report.py` compile `docs/Rapport_Projet.md` en `docs/Rapport_Phishing_IASD01.pdf` (`59` pages avec Table des Matières, Liste des Figures et Liste des Tableaux paginées) et `.docx`.
+   - **Rapport Académique Officiel (LaTeX) :** Le mémoire académique officiel est produit en LaTeX modulaire (`docs/latex/main.tex`, compilé via `LuaLaTeX` + `Biber` avec tables/macros générées par `docs/latex/scripts/build_tables.py`) et livré sous [`docs/Rapport_Phishing_IASD01_LaTeX.pdf`](docs/Rapport_Phishing_IASD01_LaTeX.pdf) (`74` pages) accompagné de l'archive autonome Overleaf [`docs/Rapport_Phishing_IASD01_LaTeX_sources.zip`](docs/Rapport_Phishing_IASD01_LaTeX_sources.zip). Voir le guide [`docs/latex/README.md`](docs/latex/README.md).
 
 ---
 
@@ -143,9 +143,12 @@ PROJ-IASD01/
 ├── README.md                       ← Documentation principale
 │
 ├── docs/
-│   ├── Rapport_Phishing_IASD01.pdf ← Rapport scientifique officiel (17 pages)
-│   ├── Rapport_Projet.md           ← Source markdown du rapport scientifique
-│   └── EXPERIMENT_*.md             ← Protocoles méthodologiques détaillés
+│   ├── Rapport_Phishing_IASD01_LaTeX.pdf         ← Mémoire académique officiel (74 pages)
+│   ├── Rapport_Phishing_IASD01_LaTeX_sources.zip ← Archive autonome Overleaf
+│   ├── latex/                      ← Sources LaTeX modulaires, BibLaTeX & build_tables.py
+│   ├── captures/                   ← 26 captures réelles de l'application Web
+│   ├── diagrams/                   ← 7 diagrammes d'architecture et CRISP-DM
+│   └── *.md                        ← Guides techniques et audits documentaires
 │
 ├── src/
 │   ├── config.py                   ← Paramètres, seuils et taxonomie des features
@@ -167,8 +170,8 @@ PROJ-IASD01/
 │   └── model_metadata_*.json       ← Métadonnées complètes et hyperparamètres
 │
 ├── reports/
-│   ├── figures/                    ← 10 figures EDA + 10 courbes PR/ROC
-│   └── tables/                     ← 56 tests d'hypothèses, métriques, CSV
+│   ├── figures/                    ← 26 figures EDA, résultats, calibration & SHAP
+│   └── tables/                     ← 62 tests formels, métriques, calibration & audits CSV
 │
 ├── scripts/
 │   └── demo_predict.py             ← CLI interactif de démonstration
@@ -226,7 +229,8 @@ le choix revient aux détenteurs des droits (`IASD01`, `IASD15`, `SIAD14`, `SIAD
 ## 8. Méthodologie, Documentation et Équipe
 
 ### Documentation technique modulaire
-- [Rapport Académique Complet (`docs/Rapport_Projet.md`)](docs/Rapport_Projet.md) | [Version PDF (`docs/Rapport_Phishing_IASD01.pdf`)](docs/Rapport_Phishing_IASD01.pdf)
+- [Mémoire Académique Officiel PDF (`docs/Rapport_Phishing_IASD01_LaTeX.pdf`, 74 pages)](docs/Rapport_Phishing_IASD01_LaTeX.pdf) | [Sources LaTeX (`docs/latex/main.tex`)](docs/latex/main.tex) | [Archive Overleaf](docs/Rapport_Phishing_IASD01_LaTeX_sources.zip)
+- [Guide de compilation LaTeX (`docs/latex/README.md`)](docs/latex/README.md) · [Audit scientifique du rapport (`docs/latex/AUDIT_REPORT.md`)](docs/latex/AUDIT_REPORT.md) · [Traçabilité (`docs/latex/TRACEABILITY.md`)](docs/latex/TRACEABILITY.md)
 - [Architecture Technique (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md) · [Installation (`docs/INSTALLATION.md`)](docs/INSTALLATION.md) · [Guide Utilisateur (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)
 - [Méthodologie ML (`docs/ML_METHODOLOGY.md`)](docs/ML_METHODOLOGY.md) · [Explicabilité TreeSHAP (`docs/EXPLAINABILITY.md`)](docs/EXPLAINABILITY.md)
 - [API REST (`docs/API.md`)](docs/API.md) · [Tests & CI (`docs/TESTING.md`)](docs/TESTING.md) · [Sécurité & Limites (`docs/SECURITY_AND_LIMITATIONS.md`)](docs/SECURITY_AND_LIMITATIONS.md)
@@ -237,7 +241,7 @@ le choix revient aux détenteurs des droits (`IASD01`, `IASD15`, `SIAD14`, `SIAD
 - **Conformité du cours vérifiée :** ≥ 10 000 observations (`235 370`), ≥ 10 attributs (`50` / `18` / `10`), ≥ 2 tests statistiques (`62` tests formels), `GridSearchCV` + `GroupKFold(K=5)`, aucun Deep Learning ni LLM, reproductibilité et mention transparente des outils IA dans le rapport.
 
 - **Hermétisme strict :** Toutes les transformations (standardisation `StandardScaler`, regroupement `TLDGrouper`, encodage `OneHotEncoder`, transformation `log1p`) sont isolées **à l'intérieur du pipeline scikit-learn** et ajustées exclusivement sur le partitionnement d'entraînement.
-- **Découpage par Hôte :** Aucun domaine ou nom d'hôte n'est partagé entre train et test (`GroupShuffleSplit` et `GroupKFold` par hôte), garantissant une évaluation exempte de mémorisation de domaine.
+- **Découpage par Hôte :** Aucun nom d'hôte (`Host`) n'est partagé entre entraînement et test (`GroupShuffleSplit` et `GroupKFold` par hôte), prévenant la mémorisation directe d'hôtes identiques (complété par un audit de sensibilité `eTLD+1` via PSL).
 - **Validation Statistique :** les tests rapportés portent sur ce corpus et ne prouvent pas la généralisation à d'autres sources ou périodes.
 
 ## 9. Conteneur et exposition réseau

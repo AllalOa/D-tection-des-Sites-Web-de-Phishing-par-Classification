@@ -1,0 +1,14 @@
+\setlength{\tabcolsep}{4pt}\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+Exp. & Modèle & AP (PR-AUC) & ROC-AUC & F1 & FP & FN & Lat. (ms) & Taille (Mo) \\
+\midrule
+C & RandomForest (Champion) & 0,99792 & 0,99739 & 0,99365 & 62 & 189 & 106,36 & 30,79 \\
+C & HistGradientBoosting (GridSearchCV) & 0,99824 & 0,99783 & 0,99413 & 46 & 186 & 5,62 & 0,21 \\
+C & ExtraTrees (GridSearchCV) & 0,99750 & 0,99728 & 0,97539 & 113 & 845 & 18,95 & 6,82 \\
+D & RandomForest (Champion) & 0,85852 & 0,84734 & 0,74043 & 1\,649 & 7\,202 & 101,06 & 52,44 \\
+D & HistGradientBoosting (GridSearchCV) & 0,85957 & 0,84740 & 0,74055 & 1\,657 & 7\,194 & 10,53 & 0,29 \\
+D & ExtraTrees (GridSearchCV) & 0,85877 & 0,84617 & 0,73958 & 1\,581 & 7\,265 & 9,89 & 8,21 \\
+\bottomrule
+\end{tabular}
+}

@@ -1,0 +1,9 @@
+% appendices/dataset_dictionary.tex — Annexe A : Dictionnaire exhaustif des variables
+\chapter{Dictionnaire exhaustif des variables}
+\label{app:dataset_dictionary}
+
+Le corpus PhiUSIIL brut comporte \num{56} colonnes : \num{6} colonnes d'identification et cible (\texttt{FILENAME}, \texttt{URL}, \texttt{Domain}, \texttt{TLD}, \texttt{Title}, \texttt{label} recodée en \texttt{phishing = 1 - label}) et \num{50} variables numériques listées dans le tableau ci-après. L'expérience~\textbf{D} introduit en complément \num{10} descripteurs calculés exclusivement sur le nom d'hôte normalisé : \texttt{HostLength}, \texttt{HostTLDLength}, \texttt{HostNoOfSubDomain}, \texttt{HostIsIP}, \texttt{HostNoOfDigits}, \texttt{HostDigitRatio}, \texttt{HostNoOfLetters}, \texttt{HostLetterRatio}, \texttt{HostNoOfHyphens} et \texttt{HostLongestLabel}.
+
+\small
+\input{tables/generated/tab_dataset_dictionary}
+\normalsize

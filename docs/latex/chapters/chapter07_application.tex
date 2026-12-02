@@ -1,0 +1,290 @@
+% chapters/chapter07_application.tex — Chapitre VII : Conception logicielle et application PhishGuard
+\chapter{Conception logicielle et application PhishGuard}
+\label{ch:application}
+
+Ce chapitre présente l'ingénierie logicielle de l'application Web \textbf{\AppName{}}, depuis l'analyse des besoins et la modélisation UML jusqu'à la description détaillée de ses pages et de son API REST à partir des \num{26} captures réelles du système.
+
+\section{Analyse des besoins et exigences}
+\label{sec:app_req}
+\paragraph{Acteurs du système.}
+Deux profils d'utilisateurs interagissent avec \AppName{} : (i) l'\textbf{analyste en cybersécurité / utilisateur final}, qui soumet une URL unitaire ou un fichier CSV par lot pour obtenir un verdict calibré et son explication TreeSHAP ; (ii) l'\textbf{évaluateur académique / data scientist}, qui inspecte la qualité du corpus, l'EDA, les \num{62} tests statistiques, le benchmark et les limites de robustesse.
+
+\paragraph{Exigences fonctionnelles et non fonctionnelles.}
+Sur le plan fonctionnel, le système expose \num{10} routes HTML (\texttt{/}, \texttt{/quality}, \texttt{/eda}, \texttt{/statistiques}, \texttt{/benchmark}, \texttt{/predict}, \texttt{/experiments}, \texttt{/evaluation}, \texttt{/evaluation/<exp>}, \texttt{/limites}) et \num{5} points d'accès JSON (\texttt{/api/predict}, \texttt{/api/explain}, \texttt{/api/explain/global/<exp>}, \texttt{/api/experiments}, \texttt{/health}). Sur le plan non fonctionnel, l'inférence fonctionne intégralement hors-ligne (zéro requête HTTP sortante vers l'URL soumise, supprimant le vecteur de SSRF lié au téléchargement de la page cible sous réserve du maintien d'une validation stricte des entrées), contrôle la syntaxe et la longueur (\texttt{MAX\_URL\_LENGTH = 2048}, rejet des schémas non HTTP/HTTPS ou malformés) et fournit une latence unitaire inférieure à \SI{150}{ms}.
+
+\section{Architecture logicielle et diagrammes de conception}
+\label{sec:app_arch}
+L'application suit une architecture modulaire séparant la couche de présentation (\emph{Frontend} Jinja2, Bootstrap~5, Chart.js) de la couche métier (\emph{Backend} Flask dans \texttt{webapp/webapp/app.py} et \texttt{services.py}) qui s'appuie sur les modules d'inférence (\texttt{src/predict.py}, \texttt{src/explain.py}, \texttt{src/url\_features.py}, \texttt{src/host\_features.py}). Les Figures~\ref{fig:diag_arch_use} et~\ref{fig:diag_seq_act} présentent les diagrammes de cas d'utilisation, d'architecture globale, de séquence et de cycle CRISP-DM issus du dépôt, dimensionnés pleine largeur pour en préserver la lisibilité.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.90\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{diag_use_cases.png}
+  \caption{Diagramme de cas d'utilisation.}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.90\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{diag_architecture_globale.png}
+  \caption{Architecture logicielle globale.}
+\end{subfigure}
+\caption{Modélisation des cas d'utilisation et de l'architecture modulaire de \AppName{}.}
+\label{fig:diag_arch_use}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.90\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{diag_seq_predict_shap.png}
+  \caption{Diagramme de séquence (\texttt{/api/predict} + SHAP).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.90\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{diag_crisp_dm_phishguard.png}
+  \caption{Cycle CRISP-DM appliqué au projet.}
+\end{subfigure}
+\caption{Séquence d'inférence explicable et cycle méthodologique CRISP-DM.}
+\label{fig:diag_seq_act}
+\end{figure}
+
+\section{Présentation fonctionnelle des interfaces (\num{26} captures réelles)}
+\label{sec:app_ui}
+Les Figures~\ref{fig:cap_01_02} à~\ref{fig:cap_25_26} regroupent l'ensemble des \num{26} captures d'écran de l'application \AppName{} en exécution locale. Chaque capture desktop est présentée à pleine largeur ($\approx \SI{88}{\percent}$ de la justification) par paires superposées afin d'assurer la pleine lisibilité des tableaux, graphiques et explications SHAP.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{01_home_dashboard.png}
+  \caption{Tableau de bord d'accueil (\texttt{/}).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{02_quality_overview_taxonomy.png}
+  \caption{Contrôle qualité et taxonomie (\texttt{/quality}).}
+\end{subfigure}
+\caption{Interfaces Accueil et Contrôle Qualité (captures 01 et 02).}
+\label{fig:cap_01_02}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{03_quality_consistency_outliers.png}
+  \caption{Cohérence et valeurs aberrantes (\texttt{/quality}).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{04_eda_gallery_top.png}
+  \caption{Galerie EDA interactive (\texttt{/eda}).}
+\end{subfigure}
+\caption{Interfaces Audit de cohérence et Galerie EDA (captures 03 et 04).}
+\label{fig:cap_03_04}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{05_eda_filtered_bias.png}
+  \caption{Filtre EDA sur les biais de collecte.}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{06_statistiques_overview.png}
+  \caption{Validation statistique (\texttt{/statistiques}).}
+\end{subfigure}
+\caption{Interfaces EDA filtrée et Validation statistique (captures 05 et 06).}
+\label{fig:cap_05_06}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{07_statistiques_filtered_host.png}
+  \caption{Sensibilité à 1 observation par hôte.}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{08_benchmark_models_chart.png}
+  \caption{Benchmark comparatif (\texttt{/benchmark}).}
+\end{subfigure}
+\caption{Interfaces Sensibilité par hôte et Benchmark (captures 07 et 08).}
+\label{fig:cap_07_08}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{09_benchmark_calibration_thresholds.png}
+  \caption{Calibration OOF et seuils (\texttt{/benchmark}).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{10_benchmark_batch_csv_results.png}
+  \caption{Inférence par lot CSV (max \num{500} URL).}
+\end{subfigure}
+\caption{Interfaces Calibration OOF et Inférence par lot CSV (captures 09 et 10).}
+\label{fig:cap_09_10}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{11_predict_form_and_hgb_legit.png}
+  \caption{Prédiction unitaire HGB (URL légitime).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{12_predict_shap_legit_waterfall.png}
+  \caption{Waterfall TreeSHAP sur URL légitime.}
+\end{subfigure}
+\caption{Prédiction unitaire HGB et Waterfall TreeSHAP légitime (captures 11 et 12).}
+\label{fig:cap_11_12}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{13_predict_rf_phishing_verdict.png}
+  \caption{Verdict phishing avec \texttt{RandomForest}.}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{14_predict_shap_phishing_waterfall.png}
+  \caption{Waterfall TreeSHAP sur phishing.}
+\end{subfigure}
+\caption{Verdict phishing RandomForest et Waterfall TreeSHAP (captures 13 et 14).}
+\label{fig:cap_13_14}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{15_predict_hgb_logodds_shap.png}
+  \caption{Explicabilité HGB en espace \emph{log-odds}.}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{16_predict_exp_d_host.png}
+  \caption{Prédiction sur le protocole D (\texttt{HOST\_ONLY}).}
+\end{subfigure}
+\caption{Explicabilité HGB (\emph{log-odds}) et Expérience D (captures 15 et 16).}
+\label{fig:cap_15_16}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{17_predict_invalid_url_error.png}
+  \caption{Rejet contrôlé d'une URL invalide.}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{18_experiments_comparison.png}
+  \caption{Comparaison des protocoles A--D (\texttt{/experiments}).}
+\end{subfigure}
+\caption{Gestion d'erreur et comparaison des protocoles A--D (captures 17 et 18).}
+\label{fig:cap_17_18}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{19_evaluation_c_confusion_curves.png}
+  \caption{Matrice de confusion et courbes (\texttt{/evaluation/C}).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{20_evaluation_c_learning_shap_global.png}
+  \caption{Courbe d'apprentissage et SHAP global (C).}
+\end{subfigure}
+\caption{Évaluation détaillée de l'expérience C (captures 19 et 20).}
+\label{fig:cap_19_20}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{21_evaluation_c_subgroups_errors.png}
+  \caption{Sous-groupes $G_1/G_2$ et erreurs (C).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{22_evaluation_d_overview.png}
+  \caption{Évaluation du protocole D (\texttt{/evaluation/D}).}
+\end{subfigure}
+\caption{Analyse des erreurs en C et évaluation de D (captures 21 et 22).}
+\label{fig:cap_21_22}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{23_limits_prefix_and_g1g2.png}
+  \caption{Audit des biais de préfixe (\texttt{/limites}).}
+\end{subfigure}
+\\[0.35cm]
+\begin{subfigure}[b]{0.88\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{24_limits_host_vs_psl.png}
+  \caption{Audit \texttt{Host} vs PSL (\texttt{/limites}).}
+\end{subfigure}
+\caption{Volet Limites scientifiques : préfixes et PSL (captures 23 et 24).}
+\label{fig:cap_23_24}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.62\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{25_limits_ablation_sensitivity.png}
+  \caption{Ablation et sensibilité syntaxique (\texttt{/limites}).}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.30\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{26_responsive_mobile_predict.png}
+  \caption{Affichage adaptatif mobile.}
+\end{subfigure}
+\caption{Sensibilité syntaxique et interface responsive mobile (captures 25 et 26).}
+\label{fig:cap_25_26}
+\end{figure}
+
+\section{Scénario complet d'utilisation}
+\label{sec:app_scenario}
+Lorsqu'un analyste soumet sur la page \texttt{/predict} l'URL fictive non active \nolinkurl{http://secure-login-example.invalid/auth} (protocole~\textbf{C}, modèle \texttt{HistGradientBoosting}) :
+\begin{enumerate}
+  \item Le contrôleur valide la syntaxe et la longueur ($\le 2048$ caractères) sans aucune requête réseau.
+  \item \texttt{src/url\_features.py} extrait les \num{18} descripteurs lexicaux en moins d'une milliseconde (notamment \texttt{IsHTTPS = 0}, \texttt{NoOfSubDomain = 1}, \texttt{URLLength = 42}).
+  \item Le pipeline \texttt{hgb\_C.joblib} calcule le score \emph{log-odds} $F_M(\mathbf{x})$ et la probabilité brute $\hat{p}$, complétée par la probabilité calibrée isotonique.
+  \item \texttt{PhishExplainer} (\texttt{src/explain.py}) appelle TreeSHAP, vérifie l'additivité $\sigma(\phi_0 + \sum \phi_i) = \hat{p}$ à $10^{-6}$ près, et affiche le graphique Waterfall identifiant les facteurs poussant vers la classe phishing (\texttt{IsHTTPS = 0}, \texttt{URLLength}) ou légitime.
+\end{enumerate}
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+L'application \AppName{} traduit fidèlement les résultats du pipeline scientifique en une interface interactive hors-ligne, soumise à une validation stricte des entrées et dotée d'une explicabilité TreeSHAP locale. Le chapitre suivant détaille le dispositif de tests automatisés, d'intégration continue et de reproductibilité.

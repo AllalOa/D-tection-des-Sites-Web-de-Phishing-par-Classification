@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables du projet **PROJ-IASD01 — Détection des Sites Web de Phishing par Classification** sont consignées ici.
 
+## [2.3.0] — Décembre 2026 (Mémoire académique LaTeX officiel & Audit scientifique)
+
+### Ajouté
+- **Mémoire académique modulaire en LaTeX (`docs/latex/`)** :
+  - Architecture en 8 chapitres, préliminaires, introduction/conclusion générales et 5 annexes (`A` à `E`), compilée par `LuaLaTeX` + `Biber` (style IEEE, `27` références vérifiées).
+  - Génération automatique des macros (`docs/latex/metrics.tex`) et des `19` tableaux LaTeX (`docs/latex/tables/generated/`) directement depuis `reports/tables/*.csv` et `models/model_metadata_*.json` via `docs/latex/scripts/build_tables.py`.
+  - Diagrammes vectoriels TikZ, figures scientifiques EDA/SHAP/calibration et intégration lisible des `26` captures réelles de l'application Web et des `4` diagrammes de conception.
+  - Livraison officielle [`docs/Rapport_Phishing_IASD01_LaTeX.pdf`](docs/Rapport_Phishing_IASD01_LaTeX.pdf) (`74` pages) et archive autonome Overleaf [`docs/Rapport_Phishing_IASD01_LaTeX_sources.zip`](docs/Rapport_Phishing_IASD01_LaTeX_sources.zip), accompagnées des audits `AUDIT_REPORT.md`, `TRACEABILITY.md` et `COMPARISON_OLD_VS_NEW.md`.
+
+### Corrigé
+- **Alignement scientifique et statistique** : résolution des écarts de l'ancien rapport Markdown (corrélations bisériales $|r|$, valeurs ANOVA/Levene de `formal_statistical_tests.csv`, nombre exact de variables `A=50`, `B=44`, `B'=38`, `C=18`, `D=10`, importance SHAP `IsHTTPS = 0,2067`, séparation explicite des limites de validité interne/externe et des conditions d'application des tests).
+- **Typographie et exclusion LaTeX** : correction de la numérotation des annexes dans les sommaires (`TocPartNameFull=false`), mise en page des acronymes, des captures et des diagrammes TikZ, et mise à jour de `.gitignore` pour exclure les fichiers auxiliaires de compilation LaTeX.
+
 ## [2.2.0] — Décembre 2026 (Mission Finale — Robustesse, HistGB & Mémoire 59 pages)
 
 ### Ajouté

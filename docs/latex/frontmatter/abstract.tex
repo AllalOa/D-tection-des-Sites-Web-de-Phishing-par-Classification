@@ -1,0 +1,15 @@
+% frontmatter/abstract.tex — Abstract en anglais
+\begin{otherlanguage}{english}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{Abstract}
+
+Automated phishing website detection is a critical defensive cybersecurity problem in which the apparent performance of supervised classifiers is often inflated by collection artifacts and data leakage across splits. This thesis presents the design, scientific audit, training, and deployment of \textbf{PhishGuard} (\ProjectCode), an offline detection system built on the public \textbf{PhiUSIIL} dataset.
+
+Starting from \MetricRawRows{} raw records (\num{56} columns, zero missing values), deduplication removes \MetricDuplicateRows{} exact URL duplicates, yielding \MetricDedupRows{} unique URLs (\MetricLegitRows{} legitimate, \MetricLegitPct{}\,\%; \MetricPhishRows{} phishing, \MetricPhishPct{}\,\%) spanning \MetricUniqueHosts{} distinct hosts. Exploratory analysis and \num{62} formal statistical hypothesis tests---supplemented by a strict one-observation-per-host sensitivity analysis---uncover two structural biases: post-fetch availability of HTML/DOM and derived similarity features, and a \SI{100}{\percent} prevalence of the \texttt{https://www.} prefix among legitimate URLs in PhiUSIIL.
+
+To isolate genuine lexical signals from collection shortcuts, five progressive experimental protocols (\textbf{A}, \textbf{B}, \textbf{B'}, \textbf{C}, and \textbf{D}) are evaluated under host-disjoint splitting (\texttt{GroupShuffleSplit}, \MetricTrainRows{} training and \MetricTestRows{} test samples) and 5-fold grouped cross-validation (\texttt{GroupKFold}). On the offline URL-only protocol \textbf{C} (\num{18} deterministically recomputed features), \texttt{HistGradientBoosting} achieves an Average Precision (AP) of \MetricHGBCPrAuc{} and an F1-score of \MetricHGBCFOne{} (\MetricHGBCFP{} false positives, \MetricHGBCFN{} false negatives) with \MetricHGBCLatencyMs{}\,ms single-URL latency and a \MetricHGBCSizeMB{}\,MB disk footprint, representing a \MetricHGBSpeedup{}$\times$ speedup over \texttt{RandomForest} (AP \MetricRFCPrAuc{}). Out-of-fold isotonic calibration lowers the Expected Calibration Error (ECE) to \MetricHGBCEceIso{}. However, targeted evaluation on the \texttt{https://www.} subgroup $G_2$ (\MetricGTwoTotal{} URLs including \MetricGTwoPhish{} phishing) exposes a sharp AP drop to \MetricGTwoHGBPrAuc{} (\texttt{HistGradientBoosting}) and \MetricGTwoRFPrAuc{} (\texttt{RandomForest}), while synthetic URL perturbations trigger up to \MetricSlashFlipRF{}\,\si{\percent} prediction flips upon trailing-slash toggling. Combined with exact TreeSHAP local explanations and a tested Flask web application (\num{423} passing tests), these findings highlight the necessity of rigorous bias auditing before claiming production generalization.
+
+\vspace{0.5cm}
+\noindent\textbf{Keywords:} Phishing Detection, Data Mining, CRISP-DM, PhiUSIIL, Supervised Classification, HistGradientBoosting, Probability Calibration, TreeSHAP, Data Leakage, Robustness.
+\end{otherlanguage}

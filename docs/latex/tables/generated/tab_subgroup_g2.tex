@@ -1,0 +1,12 @@
+\setlength{\tabcolsep}{4pt}\adjustbox{max width=\textwidth}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+Modèle (Exp. C) & Précision & Rappel & F1 & AP ($G_2$) & ROC-AUC & FP & FN \\
+\midrule
+RandomForest (C) & 0,6477 & 0,5700 & 0,6064 & 0,5521 & 0,8517 & 62 & 86 \\
+HistGradientBoosting (C) & 0,7070 & 0,5550 & 0,6218 & 0,5852 & 0,8577 & 46 & 89 \\
+DecisionTree (C) & 0,7125 & 0,5700 & 0,6333 & 0,4964 & 0,8371 & 46 & 86 \\
+LogisticRegression (C) & 0,3321 & 0,4650 & 0,3875 & 0,3472 & 0,8527 & 187 & 107 \\
+\bottomrule
+\end{tabular}
+}

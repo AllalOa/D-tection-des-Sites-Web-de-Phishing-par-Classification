@@ -1,0 +1,20 @@
+\setlength{\tabcolsep}{4pt}\adjustbox{max width=\textwidth}{%
+\begin{tabular}{lllrrrrr}
+\toprule
+Exp. & Modèle & Calibration & Brier OOF & ECE OOF & Brier Test & ECE Test & AP Test \\
+\midrule
+C & RandomForest & Raw & 0,004912 & 0,003972 & 0,005011 & 0,003886 & 0,997916 \\
+C & RandomForest & Platt\_Sigmoid & 0,004779 & 0,001983 & 0,004892 & 0,001892 & 0,997916 \\
+C & RandomForest & Isotonic & 0,004543 & 0,000000 & 0,004732 & 0,000594 & 0,997560 \\
+C & HistGradientBoosting & Raw & 0,004188 & 0,001882 & 0,004341 & 0,002154 & 0,998236 \\
+C & HistGradientBoosting & Platt\_Sigmoid & 0,004207 & 0,001311 & 0,004370 & 0,001495 & 0,998236 \\
+C & HistGradientBoosting & Isotonic & 0,004073 & 0,000000 & 0,004239 & 0,000538 & 0,997968 \\
+D & RandomForest & Raw & 0,141031 & 0,015127 & 0,136525 & 0,014860 & 0,858522 \\
+D & RandomForest & Platt\_Sigmoid & 0,141199 & 0,014240 & 0,137538 & 0,031867 & 0,858522 \\
+D & RandomForest & Isotonic & 0,139197 & 0,000000 & 0,136165 & 0,011910 & 0,846069 \\
+D & HistGradientBoosting & Raw & 0,140910 & 0,011072 & 0,136347 & 0,012053 & 0,859567 \\
+D & HistGradientBoosting & Platt\_Sigmoid & 0,140835 & 0,010050 & 0,136431 & 0,014365 & 0,859567 \\
+D & HistGradientBoosting & Isotonic & 0,139128 & 0,000000 & 0,136464 & 0,015202 & 0,848028 \\
+\bottomrule
+\end{tabular}
+}
