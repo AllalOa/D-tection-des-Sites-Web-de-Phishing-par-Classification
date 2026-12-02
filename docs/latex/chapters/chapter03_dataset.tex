@@ -1,0 +1,143 @@
+% chapters/chapter03_dataset.tex — Chapitre III : Dataset, qualité des données et analyse exploratoire
+\chapter{Dataset, qualité des données et analyse exploratoire}
+\label{ch:dataset}
+
+Ce chapitre présente l'audit complet du corpus \textbf{PhiUSIIL}, l'évaluation de la qualité et de la cohérence des variables, ainsi que l'analyse exploratoire (univariée, bivariée et multivariée) qui révèle les biais structurels guidant la conception des protocoles expérimentaux.
+
+\section{Présentation du corpus PhiUSIIL et taxonomie des variables}
+\label{sec:dataset_overview}
+Le jeu de données \textbf{PhiUSIIL} (\emph{Phishing URL Website Dataset}), introduit par Prasad et Chandra~\cite{prasad2024phiusiil} et hébergé sur le dépôt UCI Machine Learning Repository (identifiant \num{967})~\cite{uci2024phiusiil}, est distribué sous licence académique ouverte pour la recherche en détection de phishing. Le fichier brut (\texttt{PhiUSIIL\_Phishing\_URL\_Dataset.csv}) n'est pas redistribué dans le dépôt Git du projet ; il est chargé localement puis vérifié par empreinte.
+
+L'inspection initiale (\texttt{phase4\_inspection\_summary.csv}) recense \textbf{\MetricRawRows{} observations brutes} et \textbf{\num{56} colonnes} sans aucune valeur manquante (\num{0} \texttt{NaN}). La déduplication stricte sur la chaîne \texttt{URL} élimine \MetricDuplicateRows{} doublons exacts, laissant \textbf{\MetricDedupRows{} URL uniques} réparties sur \textbf{\MetricUniqueHosts{} hôtes distincts} (\texttt{Host}). Afin d'aligner la cible sur les conventions de cybersécurité (classe positive = menace), la colonne originale \texttt{label} ($1$ légitime, $0$ phishing) est recodée en \texttt{phishing = 1 - label} :
+\begin{itemize}
+  \item \textbf{Classe \num{0} (légitime) :} \MetricLegitRows{} observations (\MetricLegitPct\,\si{\percent}) ;
+  \item \textbf{Classe \num{1} (phishing) :} \MetricPhishRows{} observations (\MetricPhishPct\,\si{\percent}), soit un ratio de déséquilibre modéré de $1{,}34 : 1$.
+\end{itemize}
+
+Les \num{56} colonnes se répartissent en \num{6} colonnes d'identification/cible (\texttt{FILENAME}, \texttt{URL}, \texttt{Domain}, \texttt{TLD}, \texttt{Title}, \texttt{label}) et \num{50} variables numériques structurées en trois familles (\texttt{src/config.py}), auxquelles s'ajoutent les \num{10} variables \texttt{HOST\_ONLY} construites pour l'expérience~\textbf{D} :
+\begin{enumerate}
+  \item \textbf{\texttt{URL\_ONLY} (\num{18} variables) :} descripteurs lexicaux de l'URL (\texttt{URLLength}, \texttt{DomainLength}, \texttt{IsDomainIP}, \texttt{TLDLength}, \texttt{NoOfSubDomain}, comptages et ratios de lettres, chiffres, caractères spéciaux, obfuscation et \texttt{IsHTTPS}).
+  \item \textbf{\texttt{PAGE\_FEATURES} (\num{26} variables) :} descripteurs extraits du code source HTML/DOM après téléchargement (\texttt{LineOfCode}, \texttt{LargestLineLength}, \texttt{NoOfImage}, \texttt{NoOfCSS}, \texttt{NoOfJS}, \texttt{HasSocialNet}, \texttt{HasCopyrightInfo}, \texttt{HasPasswordField}, etc.).
+  \item \textbf{\texttt{DERIVED\_FEATURES} (\num{6} variables) :} indices composites propriétaires (\texttt{URLSimilarityIndex}, \texttt{CharContinuationRate}, \texttt{TLDLegitimateProb}, \texttt{URLCharProb}, \texttt{DomainTitleMatchScore}, \texttt{URLTitleMatchScore}).
+  \item \textbf{\texttt{HOST\_ONLY} (\num{10} variables) :} descripteurs calculés exclusivement sur le nom d'hôte normalisé sans schéma ni préfixe \texttt{www.} (\texttt{HostLength}, \texttt{HostTLDLength}, \texttt{HostNoOfSubDomain}, \texttt{HostIsIP}, \texttt{HostNoOfDigits}, \texttt{HostDigitRatio}, \texttt{HostNoOfLetters}, \texttt{HostLetterRatio}, \texttt{HostNoOfHyphens}, \texttt{HostLongestLabel}).
+\end{enumerate}
+
+\section{Audit de qualité, cohérence et traçabilité}
+\label{sec:dataset_quality}
+\paragraph{Conflits d'étiquettes et hôtes partagés.}
+L'analyse des groupes (\texttt{phase4\_host\_summary.csv}) montre que les \MetricLegitRows{} URL légitimes correspondent à \num{134792} hôtes exclusifs ($1{,}0000$ URL/hôte), tandis que les \MetricPhishRows{} URL de phishing se répartissent sur \num{84244} hôtes exclusifs ($1{,}1924$ URL/hôte). Seuls \textbf{\MetricSharedHosts{} hôtes} (\MetricSharedHostURLs{} URL) sont partagés entre les deux classes (domaines d'hébergement mutualisé ou plateformes légitimes compromises).
+
+\paragraph{Valeurs aberrantes et asymétrie.}
+Le fichier \texttt{data\_quality\_outliers.csv} met en évidence une asymétrie (\emph{skewness}) extrême sur plusieurs variables de comptage : \texttt{NoOfCSS} ($\text{skew} = 463{,}99$, $\max = 35\,820$), \texttt{NoOfObfuscatedChar} ($\text{skew} = 204{,}51$, $\max = 447$), \texttt{NoOfJS} ($\text{skew} = 140{,}38$, $\max = 6\,957$), \texttt{NoOfEqualsInURL} ($\text{skew} = 114{,}89$, $\max = 176$) et \texttt{NoOfEmptyRef} ($\text{skew} = 106{,}74$, $\max = 4\,887$), ainsi que \texttt{URLLength} ($\text{skew} = 53{,}35$, $\max = 6\,097$) et \texttt{LineOfCode} ($\text{skew} = 53{,}04$, $\max = 442\,666$). Ces distributions à queue lourde justifient l'usage de transformations $\log(1+x)$ pour la visualisation et de modèles robustes aux valeurs extrêmes (arbres et forêts) ainsi que de la standardisation dans le \texttt{ColumnTransformer} pour les modèles linéaires et à distances.
+
+\paragraph{Cohérence entraînement/inférence et artefact \texttt{URLLength}.}
+L'audit de cohérence (\nolinkurl{feature_consistency_audit.csv}) confronte les \num{18} variables \texttt{URL\_ONLY} du CSV brut avec leur recalcul déterministe depuis la chaîne \texttt{URL} par \texttt{src/url\_features.py} :
+\begin{itemize}
+  \item \textbf{\num{12} variables (\texttt{RECALC})} concordent à \num{98,66}\,\%--\num{99,99}\,\% (\texttt{DomainLength} : \num{99,98}\,\%, \texttt{IsDomainIP} : \num{99,99}\,\%, \texttt{IsHTTPS} : \num{99,79}\,\%).
+  \item \textbf{\num{6} variables (\texttt{CSV\_ONLY})} divergent : \texttt{NoOfLettersInURL}, \texttt{LetterRatioInURL} et \texttt{SpacialCharRatioInURL} (\num{0}\,\% d'accord exact, définition propriétaire non documentée), ainsi que \texttt{NoOfOtherSpecialCharsInURL} (\num{0,01}\,\% d'accord), \texttt{DegitRatioInURL} (\num{79,30}\,\%, arrondi à 3 décimales) et \texttt{URLLength} (\num{20,58}\,\% d'accord exact).
+\end{itemize}
+Le tableau \texttt{phase4\_original\_vs\_recalc\_bias.csv} révèle la cause exacte de la divergence sur \texttt{URLLength} : pour \textbf{\SI{100}{\percent} des \MetricLegitRows{} URL légitimes}, la valeur du CSV brut vaut exactement $\text{len}(\text{URL}) - 1$ (décalage systématique de $-1$), contre \num{52090} URL de phishing à $-1$ et \num{48428} à $0$ (plus deux cas atypiques à $-4$ et $-35$). Afin d'assurer un alignement déterministe exact des formules d'extraction entre l'entraînement et l'inférence en production, l'expérience~\textbf{C} utilise exclusivement \texttt{data/processed/url\_features\_all.csv} recalculé depuis l'URL brute, tout en conservant \texttt{raw\_index} pour la traçabilité ligne à ligne et une normalisation unique des noms d'hôtes (\texttt{src/host\_features.py}).
+
+\section{Analyse exploratoire univariée, bivariée et multivariée}
+\label{sec:dataset_eda}
+Pour chaque figure présentée ci-après, nous précisons l'objectif, la méthode de génération, la population, les observations, l'interprétation scientifique et la conséquence sur la modélisation.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.76\textwidth]{eda_histograms_log1p.png}
+\caption{Distributions univariées après transformation $\log(1+x)$ de six descripteurs numériques clés par classe ($N = \MetricDedupRows$).}
+\label{fig:eda_histograms}
+\end{figure}
+
+\paragraph{Analyse de la Figure~\ref{fig:eda_histograms} (Distributions $\log(1+x)$).}
+\emph{Objectif :} comparer les densités des variables continues asymétriques entre classes. \emph{Méthode :} histogrammes normalisés après transformation $\log(1+x)$ générés sur les \MetricDedupRows{} observations dédupliquées. \emph{Observation :} les pages légitimes présentent des distributions fortement décalées vers les valeurs élevées pour \texttt{LineOfCode} et \texttt{NoOfImage}, tandis que le phishing se concentre près de zéro. \emph{Interprétation et conséquence :} le pouvoir séparateur des variables DOM est massif mais reflète des pages de phishing mortes ou minimales lors du crawl, ce qui motive leur exclusion dans les protocoles hors-ligne~\textbf{C} et~\textbf{D}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.76\textwidth]{phase4_url_length_boxplot.png}
+\caption{Comparaison par boîtes à moustaches de \texttt{URLLength} et \texttt{DomainLength} par classe (tronquées au 99\textsuperscript{e} centile, $N = \MetricDedupRows$).}
+\label{fig:eda_boxplot}
+\end{figure}
+
+\paragraph{Analyse de la Figure~\ref{fig:eda_boxplot} (Longueurs d'URL et de domaine).}
+\emph{Objectif :} évaluer la séparation univariée sur deux variables purement lexicales. \emph{Méthode :} boîtes à moustaches par classe tronquées au 99\textsuperscript{e} centile pour neutraliser les valeurs extrêmes. \emph{Observation :} les URL de phishing présentent une médiane et une dispersion nettement supérieures en \texttt{URLLength} (présence de chemins et paramètres) alors que \texttt{DomainLength} montre un fort recouvrement inter-classes. \emph{Conséquence :} une règle sur la seule longueur du domaine est insuffisante ; il faut combiner plusieurs descripteurs lexicaux.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{phase4_correlation_spearman_top25.png}
+\caption{Matrice de corrélation de Spearman des 25 variables les plus associées à la cible ($N = \MetricDedupRows$).}
+\label{fig:eda_spearman}
+\end{figure}
+
+\paragraph{Analyse de la Figure~\ref{fig:eda_spearman} (Corrélations multivariées et colinéarité).}
+\emph{Objectif :} identifier les redondances et la colinéarité entre descripteurs. \emph{Méthode :} matrice de corrélation des rangs de Spearman ($\rho$) calculée sur le corpus dédupliqué. \emph{Observation :} plusieurs paires présentent une forte colinéarité (notamment \texttt{NoOfObfuscatedChar} et \texttt{HasObfuscation}, ainsi que \texttt{URLSimilarityIndex} avec \texttt{LineOfCode} et \texttt{HasSocialNet}). \emph{Conséquence :} la colinéarité n'affecte pas la précision prédictive des forêts aléatoires, mais impose de privilégier les corrélations non-paramétriques et de surveiller l'interprétation des importances individuelles.
+
+\section{Biais structurels identifiés dans PhiUSIIL}
+\label{sec:dataset_biases}
+L'analyse croisée des préfixes, des composants d'URL et des descripteurs HTML met en lumière trois biais majeurs :
+
+\begin{enumerate}
+  \item \textbf{Biais du préfixe \texttt{https://www.} (Tableau~\ref{tab:prefix_contingency} et Figure~\ref{fig:prefix_bias}) :} \SI{100,0}{\percent} des \MetricLegitRows{} URL légitimes débutent par \texttt{https://www.}, contre seulement \num{2445} URL de phishing sur \MetricPhishRows{} (\num{2,43}\,\%). Une heuristique triviale (\texttt{PrefixRule}) prédisant légitime si et seulement si l'URL commence par \texttt{https://www.} obtient ainsi \num{98,96}\,\% d'exactitude sur le corpus complet.
+  \item \textbf{Absence de chemins et paramètres dans la classe légitime :} l'audit des composants d'URL (\texttt{phase4\_components\_contingency.csv}) montre que \SI{0,0}{\percent} des \MetricLegitRows{} URL légitimes comportent un chemin non vide (\texttt{path != ""}), un slash final (\texttt{/}), un paramètre (\texttt{?}) ou un fragment (\texttt{\#}), contre respectivement \num{27,14}\,\%, \num{36,34}\,\%, \num{6,10}\,\% et \num{0,86}\,\% des URL de phishing.
+  \item \textbf{Biais des pages HTML minimales (Figure~\ref{fig:page_bias}) :} les pages de phishing du corpus sont massivement dépourvues d'images (\texttt{NoOfImage == 0}), de description ou comportent $\le 20$ lignes de code.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Distribution croisée des quatre préfixes d'URL par classe dans PhiUSIIL ($N = \MetricDedupRows$).}
+\label{tab:prefix_contingency}
+\input{tables/generated/tab_prefix_contingency}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{phase4_prefix_bias.png}
+  \caption{Répartition des quatre préfixes par classe.}
+  \label{fig:prefix_bias}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.42\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{phase4_page_features_bias.png}
+  \caption{Taux de pages HTML minimales par classe.}
+  \label{fig:page_bias}
+\end{subfigure}
+\caption{Visualisation des deux principaux biais de collecte dans PhiUSIIL ($N = \MetricDedupRows$).}
+\label{fig:biases_combined}
+\end{figure}
+
+\paragraph{Analyse des TLD et espace \texttt{HOST\_ONLY}.}
+Le Tableau~\ref{tab:top_tlds} et la Figure~\ref{fig:top_tlds} montrent une forte disparité de prévalence du phishing selon l'extension : \texttt{.top} (\num{99,91}\,\%), \texttt{.dev} (\num{98,58}\,\%) et \texttt{.app} (\num{97,84}\,\%) sont massivement associés au phishing dans PhiUSIIL, contre \num{0,27}\,\% pour \texttt{.edu} et \num{5,04}\,\% pour \texttt{.uk}. Enfin, la Figure~\ref{fig:eda_host} confirme que dans l'espace \texttt{HOST\_ONLY} (Expérience~\textbf{D}, exempt du biais \texttt{https://www.}), le pouvoir discriminant individuel des variables reste modéré ($|r| = 0{,}4525$ pour \texttt{HostLetterRatio}), annonçant une tâche nettement plus difficile.
+
+\begin{table}[htbp]
+\centering
+\caption{Top 15 des extensions de premier niveau (TLD) dans PhiUSIIL ($N = \MetricDedupRows$).}
+\label{tab:top_tlds}
+\scriptsize
+\input{tables/generated/tab_top_tlds}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{phase4_top_tlds.png}
+  \caption{Taux de phishing sur les principaux TLD.}
+  \label{fig:top_tlds}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.42\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{eda_host_features_comparison.png}
+  \caption{Analyse univariée dans l'espace \texttt{HOST\_ONLY}.}
+  \label{fig:eda_host}
+\end{subfigure}
+\caption{Disparités par TLD et profil discriminant de l'espace \texttt{HOST\_ONLY} (Expérience~D).}
+\label{fig:tld_and_host}
+\end{figure}
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+L'audit de PhiUSIIL démontre qu'une séparation quasi parfaite en laboratoire peut être artificiellement portée par les descripteurs DOM post-téléchargement et par le biais du préfixe \texttt{https://www.}. Le chapitre suivant formalise les \num{62} tests statistiques permettant de quantifier rigoureusement ces écarts tout en contrôlant le risque d'erreur de type~I et la dépendance intra-hôte.

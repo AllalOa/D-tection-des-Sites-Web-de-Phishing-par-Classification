@@ -1,0 +1,16 @@
+\setlength{\tabcolsep}{4pt}\adjustbox{max width=\textwidth}{%
+\begin{tabular}{llrrrr}
+\toprule
+Modèle & Transformation & $n$ & $|\Delta \hat{p}|$ moy. & Bascules & Taux bascule \\
+\midrule
+RandomForest\_C & \texttt{uppercase\_host} & 1\,000 & 0,0000 & 0 & 0,00\,\% \\
+RandomForest\_C & \texttt{toggle\_root\_slash} & 862 & 0,5192 & 546 & 63,34\,\% \\
+RandomForest\_C & \texttt{strip\_www\_prefix} & 726 & 0,6051 & 444 & 61,16\,\% \\
+RandomForest\_C & \texttt{force\_https\_scheme} & 263 & 0,6349 & 169 & 64,26\,\% \\
+HistGradientBoosting\_C & \texttt{uppercase\_host} & 1\,000 & 0,0000 & 0 & 0,00\,\% \\
+HistGradientBoosting\_C & \texttt{toggle\_root\_slash} & 862 & 0,5926 & 544 & 63,11\,\% \\
+HistGradientBoosting\_C & \texttt{strip\_www\_prefix} & 726 & 0,6062 & 442 & 60,88\,\% \\
+HistGradientBoosting\_C & \texttt{force\_https\_scheme} & 263 & 0,6422 & 169 & 64,26\,\% \\
+\bottomrule
+\end{tabular}
+}

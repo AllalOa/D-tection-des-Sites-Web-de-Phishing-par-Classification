@@ -1,0 +1,357 @@
+% chapters/chapter02_theory.tex — Chapitre II : Fondements théoriques et mathématiques
+\chapter{Fondements théoriques et mathématiques}
+\label{ch:theory}
+
+Ce chapitre expose le socle théorique, statistique et algorithmique sur lequel repose \AppName{}. Conformément à l'exigence de rigueur scientifique, chaque modèle présenté correspond exclusivement à un algorithme effectivement évalué dans le code source du projet (\texttt{src/train.py}, \texttt{src/evaluate.py} et \texttt{src/ml\_benchmark.py}).
+
+% ============================================================================
+\section{Fondements du Data Mining et de l'apprentissage supervisé}
+\label{sec:theory_dm}
+% ============================================================================
+
+\subsection{Processus KDD et méthodologie CRISP-DM}
+L'extraction de connaissances à partir des données (\emph{Knowledge Discovery in Databases}, KDD) formalise la transformation de données brutes en modèles exploitables selon une séquence itérative : sélection, prétraitement, transformation, fouille de données et interprétation~\cite{fayyad1996kdd}. Le standard industriel \textbf{CRISP-DM} (\emph{Cross-Industry Standard Process for Data Mining})~\cite{chapman2000crispdm} structure ce cycle en six phases rétroactives : compréhension métier, compréhension des données, préparation, modélisation, évaluation et déploiement. Dans le cadre d'un système de cybersécurité défensive, les boucles de rétroaction entre l'évaluation, l'audit des biais et la préparation des variables jouent un rôle déterminant pour prévenir toute fuite d'information.
+
+\subsection{Formalisation mathématique de la classification binaire}
+Soit $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^{N}$ un ensemble de $N$ observations supposées tirées d'une distribution conjointe inconnue $\mathcal{P}_{X,Y}$ sur $\mathcal{X} \times \mathcal{Y}$, où :
+\begin{itemize}
+  \item $\mathcal{X} \subseteq \mathbb{R}^p$ désigne l'espace des caractéristiques de dimension $p$ (par exemple $p=18$ dans l'expérience~\textbf{C} et $p=10$ dans l'expérience~\textbf{D}) ;
+  \item $\mathcal{Y} = \{0, 1\}$ est l'espace des étiquettes binaires recodées selon la convention du projet ($y_i = 0$ pour une URL légitime, $y_i = 1$ pour une URL de phishing).
+\end{itemize}
+
+Un classifieur probabiliste cherche à estimer la probabilité conditionnelle \emph{a posteriori} :
+\begin{equation}
+  \eta(\mathbf{x}) = \mathbb{P}(Y = 1 \mid X = \mathbf{x}),
+\end{equation}
+au moyen d'un estimateur $\hat{p}(\mathbf{x}) \in [0, 1]$, ou d'une fonction de score réelle $s : \mathcal{X} \to \mathbb{R}$. La fonction de décision binaire $\hat{f}_\tau : \mathcal{X} \to \{0, 1\}$ associée à un seuil $\tau \in [0, 1]$ s'écrit :
+\begin{equation}
+  \hat{f}_\tau(\mathbf{x}) = \mathbb{I}\bigl[\hat{p}(\mathbf{x}) \ge \tau\bigr],
+\end{equation}
+où $\mathbb{I}[\cdot]$ vaut $1$ si la condition est vérifiée et $0$ sinon.
+
+L'apprentissage consiste à sélectionner une hypothèse $h \in \mathcal{H}$ minimisant le risque empirique régularisé sur l'ensemble d'entraînement $\mathcal{D}_{\text{train}}$ :
+\begin{equation}
+  \hat{h} = \arg\min_{h \in \mathcal{H}} \left\{ \frac{1}{|\mathcal{D}_{\text{train}}|} \sum_{(\mathbf{x}_i, y_i) \in \mathcal{D}_{\text{train}}} \ell\bigl(y_i, h(\mathbf{x}_i)\bigr) + \lambda \,\Omega(h) \right\},
+\end{equation}
+où $\ell : \mathcal{Y} \times \mathbb{R} \to \mathbb{R}_+$ est une fonction de perte convexe ou de substitution (\emph{surrogate loss}), $\Omega(h)$ pénalise la complexité du modèle et $\lambda \ge 0$ règle l'intensité de la régularisation. Pour la classification probabiliste, la perte logistique (entropie croisée binaire) est définie par :
+\begin{equation}
+  \ell_{\text{log}}(y, \hat{p}) = -\bigl[y \ln \hat{p} + (1 - y) \ln(1 - \hat{p})\bigr].
+\end{equation}
+
+\subsection{Compromis biais--variance, surapprentissage et généralisation}
+Sous perte quadratique $L_2$, l'erreur espérée d'un estimateur $\hat{h}(\mathbf{x})$ en un point $\mathbf{x}$ se décompose en trois termes :
+\begin{equation}
+  \mathbb{E}_{\mathcal{D}}\bigl[(y - \hat{h}(\mathbf{x}))^2\bigr] = \underbrace{\bigl(\mathbb{E}_{\mathcal{D}}[\hat{h}(\mathbf{x})] - \eta(\mathbf{x})\bigr)^2}_{\text{Biais}^2} + \underbrace{\mathbb{E}_{\mathcal{D}}\bigl[(\hat{h}(\mathbf{x}) - \mathbb{E}_{\mathcal{D}}[\hat{h}(\mathbf{x})])^2\bigr]}_{\text{Variance}} + \underbrace{\sigma_\varepsilon^2}_{\text{Bruit irréductible}}.
+\end{equation}
+Un modèle trop contraint (\emph{underfitting}) présente un biais élevé et ne capture pas les frontières non linéaires ; à l'inverse, un modèle trop flexible (\emph{overfitting}) mémorise les particularités de $\mathcal{D}_{\text{train}}$ (faible biais, variance élevée) et échoue à généraliser sur des observations inédites. En apprentissage tabulaire, les méthodes d'agrégation (\emph{bagging} dans \texttt{RandomForest}) réduisent la variance par moyennage d'arbres profonds décorrélés, tandis que le \emph{boosting} (\texttt{HistGradientBoosting}) réduit séquentiellement le biais tout en contrôlant la variance par le taux d'apprentissage $\nu$ et la profondeur maximale.
+
+\subsection{Fuite de données, déséquilibre des classes et biais de collecte}
+La \emph{fuite de données} (\emph{data leakage}) survient lorsque des informations indisponibles au moment de l'inférence ou appartenant au jeu de test influencent l'apprentissage. Dans la détection de phishing, trois formes de fuite sont critiques :
+\begin{enumerate}
+  \item \textbf{Fuite de prétraitement :} calcul des statistiques de standardisation ($\mu, \sigma$) ou d'encodage des TLD sur le corpus complet avant la séparation entraînement/test.
+  \item \textbf{Fuite par groupe (hôte) :} présence d'URL partageant le même nom d'hôte (ou le même domaine enregistrable) à la fois en entraînement et en test, ce qui transforme la généralisation en mémorisation d'identité.
+  \item \textbf{Fuite temporelle ou post-téléchargement :} inclusion de variables DOM ou dérivées calculées après téléchargement de la page cible pour un classifieur censé opérer \emph{a priori}.
+\end{enumerate}
+De plus, un déséquilibre modéré ou fort des classes ($|\mathcal{Y}_1| \ll |\mathcal{Y}_0|$) rend l'\emph{accuracy} trompeuse et privilégie les courbes Précision--Rappel~\cite{saito2015precision}. Enfin, le biais de sélection ou de collecte (par exemple l'association artificielle du préfixe \texttt{https://www.} à la classe légitime dans PhiUSIIL) peut conduire un modèle à apprendre un raccourci statistique non transférable hors du corpus.
+
+% ============================================================================
+\section{Algorithmes de classification évalués}
+\label{sec:theory_algos}
+% ============================================================================
+
+Dix classifieurs et règles de référence ont été effectivement implémentés et évalués dans le dépôt. Pour chacun, nous détaillons la formulation mathématique, le pseudo-code, un exemple numérique, la complexité et la justification de son emploi.
+
+\subsection{Classifieur naïf \texttt{DummyClassifier}}
+\paragraph{Définition et principe.}
+\texttt{DummyClassifier} (stratégie \texttt{most\_frequent}) constitue une ligne de base triviale prédisant systématiquement la classe majoritaire observée sur $\mathcal{D}_{\text{train}}$, indépendamment des caractéristiques $\mathbf{x}$.
+\paragraph{Fondement mathématique.}
+$\hat{y}(\mathbf{x}) = \arg\max_{c \in \{0,1\}} \sum_{i \in \mathcal{D}_{\text{train}}} \mathbb{I}[y_i = c]$ et $\hat{p}(\mathbf{x}) = 0$ (ou $\pi_1$, la prévalence empirique, selon la stratégie). Sur PhiUSIIL, la classe légitime ($0$) représentant $\MetricLegitPct\,\si{\percent}$ du jeu d'apprentissage, le modèle prédit toujours $\hat{y}=0$.
+\paragraph{Exemple numérique.}
+Avec \num{107798} légitimes et \num{80694} phishing en entraînement, $\hat{y}=0$ pour toute URL, produisant $\text{TP}=0$, $\text{FP}=0$, un rappel nul et une AP égale à la prévalence de test ($\approx 0{,}4229$).
+\paragraph{Complexité et justification.}
+Complexité $\mathcal{O}(N)$ en entraînement et $\mathcal{O}(1)$ en inférence. Il fixe le plancher de performance minimal qu'un modèle réel doit dépasser.
+
+\subsection{Heuristique de référence \texttt{PrefixRule}}
+\paragraph{Définition et principe.}
+\texttt{PrefixRule} (implémentée dans \texttt{src/evaluate.py}) est une règle experte mono-critère conçue pour diagnostiquer le biais de collecte \texttt{https://www.} : elle prédit $\hat{y}=0$ (légitime) si l'URL commence par \texttt{https://www.}, et $\hat{y}=1$ (phishing) sinon.
+\paragraph{Fondement mathématique.}
+\begin{equation}
+  \hat{y}_{\text{PrefixRule}}(u) =
+  \begin{cases}
+    0 & \text{si } u \text{ débute par } \texttt{https://www.}, \\
+    1 & \text{sinon.}
+  \end{cases}
+\end{equation}
+\paragraph{Pseudo-code et exemple.}
+En une comparaison de chaîne de longueur $12$ ($\mathcal{O}(1)$), l'URL fictive \texttt{http://login-bank.invalid} reçoit $\hat{y}=1$, tandis que \texttt{https://www.phish-example.invalid} reçoit $\hat{y}=0$ (faux négatif).
+\paragraph{Avantages, limites et justification.}
+Exécution instantanée et interprétabilité totale, mais vulnérabilité triviale face à tout site de phishing doté d'un certificat TLS et du sous-domaine \texttt{www.}. Elle sert de détecteur de raccourcis : tout modèle ML sérieux doit surperformer \texttt{PrefixRule} sur le sous-groupe $G_2$.
+
+\subsection{Régression logistique (\texttt{LogisticRegression})}
+\paragraph{Définition et principe.}
+Modèle linéaire généralisé modélisant le logarithme du rapport des cotes (\emph{log-odds}) comme une combinaison affine des descripteurs standardisés $\tilde{\mathbf{x}} \in \mathbb{R}^p$.
+\paragraph{Fondement mathématique et fonction objectif.}
+La probabilité conditionnelle est donnée par la fonction sigmoïde $\sigma$ :
+\begin{equation}
+  \hat{p}(\mathbf{x}) = \sigma(\mathbf{w}^\top \tilde{\mathbf{x}} + b) = \frac{1}{1 + \exp\bigl(-(\mathbf{w}^\top \tilde{\mathbf{x}} + b)\bigr)}.
+\end{equation}
+Avec régularisation $L_2$ contrôlée par $C = 1/\lambda > 0$ (\texttt{PARAM\_GRIDS} : $C \in \{0{,}1; 1{,}0; 10{,}0\}$), l'optimisation minimise :
+\begin{equation}
+  \mathcal{L}(\mathbf{w}, b) = \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{N_{\text{train}}} \ln\Bigl(1 + \exp\bigl(-y'_i(\mathbf{w}^\top \tilde{\mathbf{x}}_i + b)\bigr)\Bigr), \quad y'_i \in \{-1, +1\}.
+\end{equation}
+
+\begin{algorithm}[htbp]
+\caption{Entraînement de la régression logistique régularisée $L_2$ (L-BFGS)}
+\label{alg:logreg}
+\begin{algorithmic}[1]
+\Require Données standardisées $\{(\tilde{\mathbf{x}}_i, y_i)\}_{i=1}^{N}$, hyperparamètre $C > 0$, tolérance $\varepsilon$
+\Ensure Poids optimaux $(\mathbf{w}^*, b^*)$
+\State Initialiser $\mathbf{w}^{(0)} \gets \mathbf{0}$, $b^{(0)} \gets 0$, $t \gets 0$
+\Repeat
+  \State Calculer $\hat{p}_i \gets \sigma(\mathbf{w}^{(t)\top}\tilde{\mathbf{x}}_i + b^{(t)})$ pour tout $i$
+  \State Calculer le gradient $\nabla_{\mathbf{w}}\mathcal{L} \gets \mathbf{w}^{(t)} + C \sum_{i=1}^N (\hat{p}_i - y_i)\tilde{\mathbf{x}}_i$
+  \State Mettre à jour $(\mathbf{w}^{(t+1)}, b^{(t+1)})$ par quasi-Newton L-BFGS
+  \State $t \gets t + 1$
+\Until{$\|\nabla \mathcal{L}\|_\infty < \varepsilon$}
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Exemple numérique.}
+Pour $p=2$, $\mathbf{w} = (1{,}2;\, -2{,}0)^\top$, $b = 0{,}5$ et $\tilde{\mathbf{x}} = (1{,}0;\, 0{,}0)^\top$ (ex. URL longue sans HTTPS), $z = 1{,}2(1) - 2{,}0(0) + 0{,}5 = 1{,}7$, d'où $\hat{p} = (1 + e^{-1{,}7})^{-1} \approx 0{,}8455$ (phishing).
+\paragraph{Complexité, avantages, limites et justification.}
+Entraînement $\mathcal{O}(N p \cdot n_{\text{iter}})$, inférence $\mathcal{O}(p)$. Rapide, probabiliste et interprétable par ses coefficients, mais limitée aux frontières linéaires. Elle sert de référence linéaire paramétrique dans toutes les expériences \textbf{A}--\textbf{D}.
+
+\subsection{\texorpdfstring{$k$}{k} plus proches voisins (\texttt{KNeighborsClassifier})}
+\paragraph{Définition et principe.}
+Méthode non-paramétrique basée sur les instances~\cite{cover1967nearest} : la classe d'une URL requête $\mathbf{x}$ est inférée par vote majoritaire de ses $k$ voisins les plus proches dans l'espace standardisé.
+\paragraph{Fondement mathématique.}
+Sous distance euclidienne $d(\mathbf{x}, \mathbf{x}_i) = \|\tilde{\mathbf{x}} - \tilde{\mathbf{x}}_i\|_2$, soit $\mathcal{N}_k(\mathbf{x})$ l'ensemble des $k$ indices minimisant $d(\mathbf{x}, \mathbf{x}_i)$ dans $\mathcal{D}_{\text{train}}$ (sous-échantillonné à \num{40000} lignes dans \texttt{src/config.py}, $k \in \{5, 15\}$). La probabilité estimée est :
+\begin{equation}
+  \hat{p}(\mathbf{x}) = \frac{1}{k} \sum_{i \in \mathcal{N}_k(\mathbf{x})} \mathbb{I}[y_i = 1].
+\end{equation}
+\begin{algorithm}[htbp]
+\caption{Inférence $k$-NN}
+\label{alg:knn}
+\begin{algorithmic}[1]
+\Require Base d'apprentissage standardisée $\mathcal{D}_{\text{sub}}$, requête $\tilde{\mathbf{x}}$, entier $k$
+\Ensure Probabilité $\hat{p}(\mathbf{x})$
+\For{chaque $(\tilde{\mathbf{x}}_i, y_i) \in \mathcal{D}_{\text{sub}}$}
+  \State $d_i \gets \|\tilde{\mathbf{x}} - \tilde{\mathbf{x}}_i\|_2$
+\EndFor
+\State Sélectionner $\mathcal{N}_k(\mathbf{x})$ correspondant aux $k$ plus petites distances $d_i$
+\State \Return $\frac{1}{k}\sum_{i \in \mathcal{N}_k(\mathbf{x})} y_i$
+\end{algorithmic}
+\end{algorithm}
+\paragraph{Exemple numérique.}
+Pour $k=5$, si les 5 plus proches voisins d'une URL ont pour étiquettes $\{1, 1, 0, 1, 1\}$, alors $\hat{p}(\mathbf{x}) = 4/5 = 0{,}80$.
+\paragraph{Complexité, limites et justification.}
+Entraînement $\mathcal{O}(1)$ (indexation), inférence coûteuse $\mathcal{O}(N_{\text{sub}} p)$ et sensibilité au fléau de la dimension. Justifié pour évaluer la séparabilité locale géométrique des URL.
+
+\subsection{Machine à vecteurs de support linéaire (\texttt{LinearSVC})}
+\paragraph{Définition et principe.}
+Classifieur à marge maximale~\cite{cortes1995support} recherchant l'hyperplan $\mathbf{w}^\top\tilde{\mathbf{x}} + b = 0$ séparant les deux classes avec la marge géométrique $2/\|\mathbf{w}\|_2$ la plus large possible.
+\paragraph{Fondement mathématique et fonction objectif.}
+Avec variables d'écart $\xi_i \ge 0$ et perte charnière (\emph{hinge loss}), le problème primal s'écrit :
+\begin{equation}
+  \min_{\mathbf{w}, b} \frac{1}{2}\|\mathbf{w}\|_2^2 + C \sum_{i=1}^{N_{\text{train}}} \max\bigl(0,\; 1 - y'_i(\mathbf{w}^\top \tilde{\mathbf{x}}_i + b)\bigr), \quad y'_i \in \{-1, +1\}.
+\end{equation}
+\paragraph{Pseudo-code et exemple.}
+Optimisé par descente de coordonnées duales (\texttt{liblinear}). Pour $\mathbf{w} = (0{,}8; -1{,}5)^\top$, $b = 0{,}2$ et $\tilde{\mathbf{x}} = (1; 0)^\top$, le score de marge est $s = 1{,}0 > 0 \implies \hat{y} = 1$.
+\paragraph{Avantages, limites et justification.}
+Très efficace sur grand $N$ ($\mathcal{O}(Np)$ par itération), mais ne produit pas directement de probabilités calibrées (requiert une transformation de Platt) et reste linéaire.
+
+\subsection{SVM à noyau gaussien RBF (\texttt{SVC\_RBF})}
+\paragraph{Définition et principe.}
+Extension non linéaire du SVM projetant implicitement les données dans un espace de Hilbert de dimension infinie via le noyau radial gaussien (RBF)~\cite{cortes1995support}. Effectivement évalué dans \texttt{src/train.py} sur un sous-échantillon de \num{30000} lignes (\texttt{SVC\_RBF\_SUBSAMPLE\_SIZE}).
+\paragraph{Fondement mathématique.}
+Le noyau RBF est défini par $K(\tilde{\mathbf{x}}, \tilde{\mathbf{x}}_i) = \exp(-\gamma \|\tilde{\mathbf{x}} - \tilde{\mathbf{x}}_i\|_2^2)$ avec $\gamma > 0$. La fonction de décision duale s'écrit :
+\begin{equation}
+  s(\mathbf{x}) = \sum_{i \in \mathcal{S}} \alpha_i y'_i \exp\bigl(-\gamma \|\tilde{\mathbf{x}} - \tilde{\mathbf{x}}_i\|_2^2\bigr) + b,
+\end{equation}
+où $\mathcal{S}$ est l'ensemble des vecteurs de support ($\alpha_i > 0$).
+\paragraph{Exemple, complexité et justification.}
+Pour un seul vecteur de support à distance $\|\tilde{\mathbf{x}} - \tilde{\mathbf{x}}_1\|_2 = 1$ et $\gamma = 0{,}5$, $K = e^{-0{,}5} \approx 0{,}6065$. Complexité d'apprentissage $\mathcal{O}(N_{\text{sub}}^2 p)$ à $\mathcal{O}(N_{\text{sub}}^3)$, justifiant le sous-échantillonnage à \num{30000} lignes pour tester l'apport d'une frontière non linéaire lisse.
+
+\subsection{Arbre de décision CART (\texttt{DecisionTreeClassifier})}
+\paragraph{Définition et principe.}
+Modèle hiérarchique partitionnant récursivement $\mathcal{X}$ par des coupures orthogonales aux axes $x_j \le t$ maximisant la pureté des nœuds enfants.
+\paragraph{Fondement mathématique.}
+En utilisant l'impureté de Gini sur un nœud $m$ de proportions $(p_{m,0}, p_{m,1})$ :
+\begin{equation}
+  G(m) = 1 - p_{m,0}^2 - p_{m,1}^2 = 2\,p_{m,1}(1 - p_{m,1}).
+\end{equation}
+Le découpage optimal $(j^*, t^*)$ maximise le gain d'impureté :
+\begin{equation}
+  \Delta G(j, t) = G(m) - \frac{N_L}{N_m}G(m_L) - \frac{N_R}{N_m}G(m_R).
+\end{equation}
+\begin{algorithm}[htbp]
+\caption{Construction récursive d'un arbre CART (\texttt{max\_depth} $\in \{5, 10, 20, \text{None}\}$)}
+\label{alg:cart}
+\begin{algorithmic}[1]
+\Procedure{BuildTree}{$\mathcal{D}_m$, $d$}
+  \If{$d = d_{\max}$ ou $G(m) = 0$ ou $|\mathcal{D}_m| < n_{\min}$}
+    \State \Return Feuille avec probabilité $\hat{p}_m = \frac{1}{|\mathcal{D}_m|}\sum_{i \in \mathcal{D}_m} y_i$
+  \EndIf
+  \State $(j^*, t^*) \gets \arg\max_{j, t} \Delta G(j, t)$
+  \State Partitionner $\mathcal{D}_m$ en $\mathcal{D}_L = \{x_j \le t^*\}$ et $\mathcal{D}_R = \{x_j > t^*\}$
+  \State \Return Nœud$(j^*, t^*, \Call{BuildTree}{\mathcal{D}_L, d+1}, \Call{BuildTree}{\mathcal{D}_R, d+1})$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+\paragraph{Exemple numérique.}
+Un nœud contenant $60$ phishing et $40$ légitimes a $G(m) = 2(0{,}6)(0{,}4) = 0{,}48$. S'il se scinde en $m_L$ ($50$ phishing, $10$ légitimes ; $G=0{,}2778$) et $m_R$ ($10$ phishing, $30$ légitimes ; $G=0{,}3750$), le gain vaut $\Delta G = 0{,}48 - 0{,}6(0{,}2778) - 0{,}4(0{,}3750) = 0{,}1633$.
+\paragraph{Complexité, avantages, limites et justification.}
+Entraînement $\mathcal{O}(p N \log N)$, inférence $\mathcal{O}(d_{\max})$. Très rapide et interprétable, mais instable (haute variance), d'où l'intérêt des forêts aléatoires.
+
+\subsection{Forêts aléatoires (\texttt{RandomForestClassifier})}
+\paragraph{Définition et principe.}
+Ensemble de $B$ arbres CART entraînés par \emph{bagging} (échantillonnage bootstrap) avec sélection aléatoire de $m_{\text{try}} = \lfloor\sqrt{p}\rfloor$ variables candidates à chaque nœud~\cite{breiman2001random}.
+\paragraph{Fondement mathématique.}
+La probabilité prédite est la moyenne des estimations foliaires des $B$ arbres ($B \in \{100, 200\}$, \texttt{max\_depth} $\in \{\text{None}, 20\}$) :
+\begin{equation}
+  \hat{p}_{\text{RF}}(\mathbf{x}) = \frac{1}{B} \sum_{b=1}^{B} \hat{p}_b(\mathbf{x}).
+\end{equation}
+La décorrélation entre paires d'arbres ($\rho < 1$) réduit la variance de l'ensemble vers $\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2$.
+\begin{algorithm}[htbp]
+\caption{Entraînement d'une Forêt Aléatoire (\texttt{RandomForest})}
+\label{alg:rf}
+\begin{algorithmic}[1]
+\Require $\mathcal{D}_{\text{train}}$, nombre d'arbres $B$, taille de sous-ensemble $m_{\text{try}}$
+\For{$b = 1$ à $B$}
+  \State Tirer un échantillon bootstrap $\mathcal{D}_b$ de taille $N_{\text{train}}$ avec remise
+  \State Construire l'arbre $T_b$ sur $\mathcal{D}_b$ en tirant $m_{\text{try}}$ variables aléatoires à chaque nœud
+\EndFor
+\State \Return Ensemble $\{T_1, \dots, T_B\}$
+\end{algorithmic}
+\end{algorithm}
+\paragraph{Exemple numérique.}
+Pour $B=4$ arbres prédisant $(0{,}90; 0{,}85; 0{,}40; 0{,}95)$, la probabilité moyenne vaut $\hat{p}_{\text{RF}} = 0{,}775$.
+\paragraph{Complexité, avantages, limites et justification.}
+Entraînement $\mathcal{O}(B \cdot m_{\text{try}} N \log N)$, inférence $\mathcal{O}(B \cdot d_{\max})$. Modèle champion initial sur les cinq protocoles \textbf{A}--\textbf{D} grâce à sa robustesse au bruit et sa compatibilité directe avec TreeSHAP en espace probabilité, mais empreinte disque élevée (\MetricRFCSizeMB{}\,Mo en C) et latence de \MetricRFCLatencyMs{}\,ms.
+
+\subsection{Arbres extrêmement aléatoires (\texttt{ExtraTreesClassifier})}
+\paragraph{Définition et principe.}
+Variante des forêts aléatoires~\cite{geurts2006extremely} évaluée dans le benchmark étendu (\texttt{src/ml\_benchmark.py}, $B \in \{100, 200\}$, \texttt{max\_depth} $\in \{15, 20\}$) qui utilise l'échantillon complet (sans bootstrap par défaut) et tire les seuils de coupure $t$ \emph{aléatoirement} pour chacun des $m_{\text{try}}$ attributs candidats avant de retenir le meilleur.
+\paragraph{Fondement mathématique.}
+Pour chaque variable candidate $j$, un seuil $t_j \sim \mathcal{U}(\min x_j, \max x_j)$ est tiré uniformément dans le nœud courant, et l'on retient $j^* = \arg\max_j \Delta G(j, t_j)$.
+\paragraph{Justification.}
+Permet de vérifier si une randomisation accrue des seuils améliore la généralisation face aux seuils discrets des longueurs d'URL.
+
+\subsection{Gradient Boosting par histogrammes (\texttt{HistGradientBoostingClassifier})}
+\paragraph{Définition et principe.}
+Implémentation native dans \texttt{scikit-learn} du \emph{Gradient Boosted Decision Trees} (GBDT) inspirée de LightGBM~\cite{friedman2001greedy,ke2017lightgbm}, discrétisant les variables continues en au plus $255$ intervalles (\emph{bins}) afin d'accélérer la recherche de coupures.
+\paragraph{Fondement mathématique et fonction objectif.}
+Le modèle construit une somme additive de $M$ arbres de régression ($\nu$ désignant le taux d'apprentissage) dans l'espace des \emph{log-odds} :
+\begin{equation}
+  F_M(\mathbf{x}) = F_0 + \sum_{m=1}^{M} \nu \, h_m(\mathbf{x}), \qquad \hat{p}_{\text{HGB}}(\mathbf{x}) = \sigma\bigl(F_M(\mathbf{x})\bigr) = \frac{1}{1 + e^{-F_M(\mathbf{x})}},
+\end{equation}
+avec initialisation $F_0 = \ln\bigl(\frac{\bar{y}}{1-\bar{y}}\bigr)$. À l'itération $m$, on calcule les pseudo-résidus (gradients négatifs de l'entropie croisée) et les dérivées secondes (hessiennes) :
+\begin{equation}
+  g_i^{(m)} = \hat{p}_i^{(m-1)} - y_i, \qquad h_i^{(m)} = \hat{p}_i^{(m-1)}\bigl(1 - \hat{p}_i^{(m-1)}\bigr),
+\end{equation}
+et la valeur optimale d'une feuille $R_{jm}$ avec régularisation $L_2$ ($\lambda_{\text{reg}}$) vaut :
+\begin{equation}
+  \gamma_{jm} = -\frac{\sum_{i \in R_{jm}} g_i^{(m)}}{\sum_{i \in R_{jm}} h_i^{(m)} + \lambda_{\text{reg}}}.
+\end{equation}
+
+\begin{algorithm}[htbp]
+\caption{Apprentissage \texttt{HistGradientBoosting} pour la classification binaire}
+\label{alg:hgb}
+\begin{algorithmic}[1]
+\Require $\mathcal{D}_{\text{train}}$, itérations $M \in \{150, 300\}$, profondeur $d_{\max} \in \{8, 12\}$, taux $\nu \in \{0{,}05; 0{,}1\}$
+\State Discrétiser chaque colonne de $X_{\text{train}}$ en $\le 255$ bins d'histogrammes
+\State Initialiser $F_0(\mathbf{x}) \gets \ln\bigl(\frac{\bar{y}}{1-\bar{y}}\bigr)$
+\For{$m = 1$ à $M$}
+  \State $\hat{p}_i \gets \sigma(F_{m-1}(\mathbf{x}_i))$, $g_i \gets \hat{p}_i - y_i$, $h_i \gets \hat{p}_i(1 - \hat{p}_i)$
+  \State Construire l'arbre $h_m$ par histogrammes de gradients/hessiennes (profondeur $\le d_{\max}$)
+  \State $F_m(\mathbf{x}) \gets F_{m-1}(\mathbf{x}) + \nu \, h_m(\mathbf{x})$
+\EndFor
+\State \Return $\hat{p}(\mathbf{x}) = \sigma(F_M(\mathbf{x}))$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Exemple numérique.}
+Si $F_0 = -0{,}288$ ($\bar{y} \approx 0{,}428$) et qu'après $M$ arbres $F_M(\mathbf{x}) = +4{,}50$, alors $\hat{p}_{\text{HGB}}(\mathbf{x}) = (1 + e^{-4{,}50})^{-1} \approx 0{,}9890$.
+\paragraph{Complexité, avantages et justification.}
+Complexité par itération $\mathcal{O}(\#\text{bins} \cdot p)$ pour l'évaluation des coupures (indépendante de $N$ après construction des histogrammes). Offre une excellente précision sur données tabulaires, une empreinte disque minuscule (\MetricHGBCSizeMB{}\,Mo) et une latence d'inférence unitaire de \MetricHGBCLatencyMs{}\,ms.
+
+% ============================================================================
+\section{Métriques d'évaluation}
+\label{sec:theory_metrics}
+% ============================================================================
+
+À partir du seuil $\tau$, la matrice de confusion décompte les vrais positifs ($\text{TP}$, phishing détecté), vrais négatifs ($\text{TN}$, légitime accepté), faux positifs ($\text{FP}$, fausse alarme bloquant un site sain) et faux négatifs ($\text{FN}$, phishing non détecté). Les métriques scalaires dérivées sont :
+\begin{align}
+  \text{Accuracy} &= \frac{\text{TP} + \text{TN}}{\text{TP} + \text{TN} + \text{FP} + \text{FN}}, &
+  \text{Precision} &= \frac{\text{TP}}{\text{TP} + \text{FP}}, \\
+  \text{Recall (TPR)} &= \frac{\text{TP}}{\text{TP} + \text{FN}}, &
+  \text{Specificity (TNR)} &= \frac{\text{TN}}{\text{TN} + \text{FP}}, \\
+  \text{FPR} &= \frac{\text{FP}}{\text{FP} + \text{TN}} = 1 - \text{Specificity}, &
+  \text{FNR} &= \frac{\text{FN}}{\text{FN} + \text{TP}} = 1 - \text{Recall}, \\
+  F_1 &= \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}, &
+  \text{Balanced Accuracy} &= \frac{\text{Recall} + \text{Specificity}}{2}.
+\end{align}
+
+\paragraph{ROC-AUC, courbe Précision--Rappel et distinction AP vs PR-AUC trapézoïdale.}
+L'aire sous la courbe ROC ($\text{ROC-AUC}$) mesure la probabilité qu'une observation positive tirée au hasard obtienne un score supérieur à une observation négative. Toutefois, en présence de déséquilibre (et particulièrement sur le sous-groupe $G_2$ où les positifs représentent $200 / 27\,252 \approx 0{,}73\,\si{\percent}$), le $\text{FPR}$ reste artificiellement bas malgré un nombre élevé de $\text{FP}$~\cite{saito2015precision}.
+
+Nous retenons donc l'\textbf{Average Precision (AP)} comme métrique principale de sélection (\texttt{REFIT\_METRIC} fixée à \texttt{"average\_precision"} dans \texttt{src/config.py}). Calculée par \texttt{average\_precision\_score} de \texttt{scikit-learn}, elle correspond à l'intégrale en escalier de la courbe Précision--Rappel :
+\begin{equation}
+  \text{AP} = \sum_{n} (R_n - R_{n-1}) P_n,
+\end{equation}
+où $P_n$ et $R_n$ sont la précision et le rappel au $n$-ième seuil trié. Il convient de la distinguer de la $\text{PR-AUC}$ trapézoïdale ($\sum_n (R_n - R_{n-1})\frac{P_n + P_{n-1}}{2}$), qui interpole linéairement entre deux points et peut surestimer la performance lorsque deux seuils successifs sont espacés. Dans les tableaux du dépôt, la colonne nommée \texttt{pr\_auc} contient systématiquement la valeur exacte de l'$\text{AP}$.
+
+\paragraph{Score de Brier et Expected Calibration Error (ECE).}
+La qualité probabiliste est mesurée par le score de Brier (règle propre strictement quadratique) :
+\begin{equation}
+  \text{Brier} = \frac{1}{N} \sum_{i=1}^{N} (\hat{p}_i - y_i)^2,
+\end{equation}
+et par l'\emph{Expected Calibration Error} ($\text{ECE}$) sur $M=10$ intervalles uniformes $B_m = \bigl(\frac{m-1}{M}, \frac{m}{M}\bigr]$ de la probabilité prédite de la classe positive (\texttt{compute\_ece} dans \texttt{src/ml\_benchmark.py}) :
+\begin{equation}
+  \text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \bigl| \text{freq}(B_m) - \overline{p}(B_m) \bigr|,
+\end{equation}
+où $\text{freq}(B_m) = \frac{1}{|B_m|}\sum_{i \in B_m} y_i$ est la fréquence empirique de phishing dans le bac $m$ et $\overline{p}(B_m) = \frac{1}{|B_m|}\sum_{i \in B_m} \hat{p}_i$ la probabilité moyenne prédite. Cette définition porte sur la calibration de la probabilité positive $\hat{P}(Y=1 \mid \mathbf{x})$ (et non sur la confiance de la classe argmax $\max_c \hat{P}(Y=c \mid \mathbf{x})$~\cite{guo2017calibration}).
+
+\paragraph{Latence et empreinte mémoire.}
+La latence est mesurée en millisecondes par inférence unitaire et par lot de \num{1000} lignes. La taille disque du fichier \texttt{.joblib} compressé ne doit pas être confondue avec la consommation réelle de mémoire vive (RAM) après décompression en mémoire.
+
+% ============================================================================
+\section{Validation, optimisation et étanchéité par groupe}
+\label{sec:theory_validation}
+% ============================================================================
+
+Un découpage aléatoire naïf (\emph{Train/Test Split} ou \emph{$K$-Fold} / \emph{StratifiedKFold}) répartit indépendamment chaque ligne sans tenir compte des groupes sous-jacents. Or, dans PhiUSIIL, \num{100520} URL de phishing se répartissent sur \num{84302} hôtes (ratio $1{,}19$ URL/hôte). Pour prévenir la fuite directe par identité d'hôte, \AppName{} impose :
+\begin{enumerate}
+  \item Un découpage initial \texttt{GroupShuffleSplit(test\_size=0.20, random\_state=42)} sur \texttt{GROUP\_COL = "Host"}, assurant la disjonction stricte des noms d'hôtes ($\text{Hosts}(\mathcal{D}_{\text{train}}) \cap \text{Hosts}(\mathcal{D}_{\text{test}}) = \emptyset$).
+  \item Une validation croisée interne \texttt{GroupKFold(n\_splits=5)} exclusivement sur $\mathcal{D}_{\text{train}}$ pour \texttt{GridSearchCV} et la génération de prédictions \emph{Out-of-Fold} (OOF) destinées à la calibration et au choix des seuils.
+  \item Un contrôle complémentaire par domaine enregistrable (\emph{eTLD+1} via PSL) sur \num{5} graines afin de quantifier la fuite résiduelle entre sous-domaines d'un même domaine parent.
+\end{enumerate}
+
+La Figure~\ref{fig:split_tikz} schématise la différence structurelle entre un découpage stratifié standard et le découpage groupé par hôte utilisé dans ce projet.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.88\textwidth}{!}{%
+\begin{tikzpicture}[
+  blk/.style={draw=EMPBlue, rounded corners=2pt, minimum height=0.68cm, minimum width=2.4cm, font=\footnotesize\sffamily, align=center},
+  tr/.style={blk, fill=blue!8},
+  te/.style={blk, fill=teal!12}
+]
+  \node[font=\small\bfseries\color{EMPBlue}] (t1) at (0,0) {Découpage aléatoire naïf (fuite possible)};
+  \node[tr] (n1) at (-1.85,-0.75) {Train : \texttt{h1/a}, \texttt{h2/a}};
+  \node[te] (n2) at ( 1.85,-0.75) {Test : \texttt{h1/b}, \texttt{h3/a}};
+  \draw[red, thick, dashed, <->] (n1.south) to[bend right=22] node[below=2pt, font=\scriptsize, fill=white, inner sep=1pt] {Fuite : même hôte \texttt{h1}} (n2.south);
+
+  \node[font=\small\bfseries\color{EMPBlue}] (t2) at (0,-2.45) {Protocole PhishGuard : \texttt{GroupShuffleSplit(Host)} + \texttt{GroupKFold(K=5)}};
+  \node[tr] (g1) at (-2.35,-3.30) {Train (\MetricTrainRows{} obs.)\\Plis $1\dots 4$ + Pli $k$ OOF (hôtes disjoints)};
+  \node[te, right=0.85cm of g1] (g2) {Test gelé (\MetricTestRows{} obs.)\\Hôtes inédits};
+  \draw[-{Stealth[length=2mm]}, thick, EMPBlue] (g1.south) -- ++(0,-0.55) -| node[pos=0.25, below=2pt, font=\scriptsize\color{EMPGray}] {Hôtes disjoints ($\text{Hosts}_{\text{train}} \cap \text{Hosts}_{\text{test}} = \emptyset$) et Fit \texttt{ColumnTransformer} sur Train seul} (g2.south);
+\end{tikzpicture}%
+}
+\caption{Comparaison entre découpage naïf et découpage groupé par hôte (\texttt{Host}) avec prédictions Out-of-Fold.}
+\label{fig:split_tikz}
+\end{figure}
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+Les fondements exposés dans ce chapitre justifient la sélection de l'AP comme métrique directrice, l'emploi de \texttt{GroupShuffleSplit} et \texttt{GroupKFold} pour prévenir la fuite par identité d'hôte, ainsi que l'évaluation conjointe de modèles linéaires, à marges, par voisinage et ensemblistes. Le chapitre suivant applique ces principes à l'audit qualité et à l'analyse exploratoire du dataset PhiUSIIL.

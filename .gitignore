@@ -51,3 +51,19 @@ data/processed/*
 
 # Local logs
 *.log
+
+# LaTeX build auxiliary files (preserve sources and final docs/Rapport_Phishing_IASD01_LaTeX.pdf)
+docs/latex/*.aux
+docs/latex/*.bbl
+docs/latex/*.bcf
+docs/latex/*.blg
+docs/latex/*.fdb_latexmk
+docs/latex/*.fls
+docs/latex/*.lof
+docs/latex/*.log
+docs/latex/*.lot
+docs/latex/*.out
+docs/latex/*.run.xml
+docs/latex/*.synctex.gz
+docs/latex/*.toc
+docs/latex/main.pdf

@@ -1,0 +1,33 @@
+% appendices/api_contracts.tex — Annexe D : Contrats JSON des API REST
+\chapter{Contrats JSON des API REST de PhishGuard}
+\label{app:api_contracts}
+
+L'application Flask (\texttt{webapp/webapp/app.py}) expose \num{5} points d'accès JSON :
+\begin{itemize}
+  \item \texttt{POST /api/predict} : inférence unitaire sur une URL (paramètres \texttt{url}, \texttt{experiment} $\in \{\texttt{C}, \texttt{D}\}$, \texttt{model\_type} $\in \{\texttt{RandomForest}, \texttt{HistGradientBoosting}\}$, \texttt{threshold\_mode}).
+  \item \texttt{POST /api/explain} : explication locale TreeSHAP retournant les champs \texttt{base\_value}, \texttt{predicted\_proba}, \texttt{output\_space} (\texttt{probability} ou \texttt{log\_odds}), \texttt{top\_phishing\_factors} et \texttt{top\_legitimate\_factors}.
+  \item \texttt{GET /api/explain/global/<experiment>} : importances globales SHAP pour \texttt{C} ou \texttt{D}.
+  \item \texttt{GET /api/experiments} : synthèse des protocoles et métriques de test.
+  \item \texttt{GET /health} : sonde de disponibilité du service et des modèles chargés.
+\end{itemize}
+
+\begin{lstlisting}[caption={Exemple de requête et réponse JSON sur \texttt{POST /api/predict}.}]
+// Requete POST /api/predict
+{
+  "url": "http://secure-login-example.invalid/auth",
+  "experiment": "C",
+  "model_type": "HistGradientBoosting"
+}
+
+// Reponse JSON (champs principaux)
+{
+  "url": "http://secure-login-example.invalid/auth",
+  "experiment": "C",
+  "model_type": "HistGradientBoosting",
+  "prediction": 1,
+  "label": "Phishing",
+  "probability": 0.9942,
+  "calibrated_probability": 0.9961,
+  "threshold": 0.5
+}
+\end{lstlisting}

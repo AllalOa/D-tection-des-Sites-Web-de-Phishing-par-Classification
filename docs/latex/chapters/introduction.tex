@@ -1,0 +1,40 @@
+% chapters/introduction.tex — Introduction générale
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{Introduction générale}
+
+\section*{Contexte de la cybersécurité et problématique du phishing}
+L'hameçonnage (\emph{phishing}) demeure l'un des vecteurs d'intrusion initiaux les plus répandus dans les systèmes d'information contemporains~\cite{apwg2024trends}. En exploitant simultanément l'ingénierie sociale et l'usurpation d'identité numérique (typosquattage, sous-domaines trompeurs, mimétisme visuel de portails d'authentification), les attaquants cherchent à dérober des identifiants, des jetons de session ou des coordonnées bancaires avant même que les mécanismes de détection réactifs ne puissent intervenir.
+
+Face à la brièveté de vie des domaines malveillants et à la génération automatisée d'URL uniques par victime, les listes de blocage (\emph{blocklists}) montrent un déficit structurel de rappel sur les menaces dites \emph{zero-hour}. L'apprentissage automatique supervisé offre une alternative proactive, capable d'inférer des motifs discriminants à partir de descripteurs lexicaux, structurels ou comportementaux~\cite{sahoo2017malicious,sahingoz2019machine}.
+
+Toutefois, la littérature et la pratique en fouille de données révèlent un écart fréquent entre les performances publiées sur des jeux de données de référence et la robustesse effective en production. Cet écart résulte principalement de trois phénomènes : la disponibilité post-téléchargement de variables issues du contenu HTML/DOM (inutilisables pour un filtrage \emph{a priori} sans requête réseau), la fuite d'information liée au partage d'un même nom d'hôte entre ensembles d'entraînement et de test, et les biais de collecte propres aux corpus statiques~\cite{prasad2024phiusiil}.
+
+\section*{Motivation, question de recherche et objectifs}
+Ce mémoire s'inscrit dans le cadre du module \CourseModuleName{} de la spécialité \emph{Intelligence Artificielle et Science des Données} à l'\InstitutionSchool{}. Il porte sur le projet \textbf{\ProjectCode{} (\AppName)}, consacré à la détection des sites Web de phishing par classification supervisée sur le corpus \textbf{PhiUSIIL}~\cite{uci2024phiusiil}.
+
+\paragraph{Question de recherche.}
+\emph{Dans quelle mesure un classifieur tabulaire supervisé, entraîné sur des descripteurs lexicaux calculés de façon strictement hors-ligne et évalué sous découpage disjoint par hôte, permet-il de détecter les URL de phishing tout en demeurant calibré, explicable localement et critique vis-à-vis des biais de collecte du corpus ?}
+
+\paragraph{Objectifs scientifiques.}
+\begin{enumerate}
+  \item Auditer la qualité, les doublons, les incohérences de calcul et les biais structurels du corpus PhiUSIIL (\MetricRawRows{} observations brutes).
+  \item Valider formellement le pouvoir discriminant des descripteurs par une batterie de \num{62} tests statistiques non-paramétriques et paramétriques corrigés pour les tests multiples, complétée par une analyse de sensibilité à une observation par hôte.
+  \item Concevoir une hiérarchie de cinq protocoles expérimentaux (\textbf{A}, \textbf{B}, \textbf{B'}, \textbf{C}, \textbf{D}) sans fuite d'information, afin de dissocier la contribution des variables HTML/dérivées de celle des descripteurs purement syntaxiques.
+  \item Évaluer la calibration probabiliste hors-pli (OOF), la sensibilité aux perturbations d'URL, la généralisation sur sous-groupes critiques ($G_2$) et le découpage par domaine enregistrable (\emph{Public Suffix List}).
+  \item Fournir une explicabilité locale et globale rigoureuse par TreeSHAP, en distinguant l'espace des probabilités de celui des \emph{log-odds}.
+\end{enumerate}
+
+\paragraph{Objectifs techniques et contraintes académiques.}
+Sur le plan logiciel, le projet vise à livrer un pipeline reproductible (\texttt{scikit-learn} \MetricSklearnVer, \texttt{random\_state=42}), des artefacts sérialisés protégés par empreintes SHA-256, une application Web interactive Flask (\AppName) exposant l'analyse exploratoire, les tests statistiques, le benchmark, l'inférence unitaire/par lot et l'explicabilité SHAP, ainsi qu'une suite de tests automatisés exécutée en intégration continue. L'ensemble du travail respecte l'anonymat académique (codes étudiants uniquement), exclut tout modèle de langage ou d'apprentissage profond dans le classifieur, et proscrit toute dissimulation de résultats négatifs.
+
+\section*{Contributions principales et organisation du mémoire}
+Les contributions principales du projet sont les suivantes :
+\begin{itemize}
+  \item \textbf{Audit critique de PhiUSIIL :} mise en évidence du décalage systématique de $-1$ sur \texttt{URLLength} pour \SI{100}{\percent} des URL légitimes du CSV brut, de la prévalence de \SI{100}{\percent} du préfixe \texttt{https://www.} dans la classe légitime, et recalcul déterministe des \num{18} variables \texttt{URL\_ONLY}.
+  \item \textbf{Protocoles sans fuite et benchmark :} comparaison de \num{10} approches (heuristiques, modèles linéaires, plus proches voisins, SVM, arbres et ensembles) sur \MetricDedupRows{} URL uniques regroupées par \MetricUniqueHosts{} hôtes, aboutissant au modèle \texttt{HistGradientBoosting} sur l'expérience \textbf{C} (AP = \MetricHGBCPrAuc, latence = \MetricHGBCLatencyMs\,\si{ms}, taille = \MetricHGBCSizeMB\,Mo).
+  \item \textbf{Calibration, robustesse et XAI :} réduction de l'ECE par calibration isotonique OOF (\MetricHGBCEceIso), quantification de la chute sur le sous-groupe $G_2$ (AP = \MetricGTwoHGBPrAuc) et de la sensibilité au slash final (\MetricSlashFlipHGB\,\si{\percent}), et intégration de TreeSHAP.
+  \item \textbf{Ingénierie et reproductibilité :} application Web Flask à \num{10} routes de pages et \num{5} points d'accès JSON, validée par \num{423} tests réussis.
+\end{itemize}
+
+Le mémoire est structuré en huit chapitres. Le \textbf{Chapitre~I} pose le contexte du phishing, l'anatomie des URL et l'état de l'art. Le \textbf{Chapitre~II} développe les fondements théoriques et mathématiques du Data Mining, des algorithmes de classification, des métriques et de la validation. Le \textbf{Chapitre~III} présente l'audit du dataset PhiUSIIL et l'analyse exploratoire. Le \textbf{Chapitre~IV} détaille les \num{62} tests statistiques et l'analyse de sensibilité par hôte. Le \textbf{Chapitre~V} expose la méthodologie expérimentale et les protocoles \textbf{A}--\textbf{D}. Le \textbf{Chapitre~VI} analyse les résultats, la calibration, la robustesse et l'explicabilité SHAP. Le \textbf{Chapitre~VII} décrit la conception logicielle et l'application \AppName. Enfin, le \textbf{Chapitre~VIII} traite de la qualité logicielle, de la traçabilité Git et de la reproductibilité, avant la conclusion générale et les annexes.

@@ -1,0 +1,6 @@
+# latexmkrc — Configuration LuaLaTeX + Biber
+$pdf_mode = 4; # LuaLaTeX
+$lualatex = 'lualatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';
+$biber = 'biber %O %B';
+$bibtex_use = 2;
+$clean_ext = 'bbl bcf blg fdb_latexmk fls log out run.xml toc lof lot';

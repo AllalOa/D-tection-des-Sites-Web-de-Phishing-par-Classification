@@ -1,0 +1,88 @@
+% chapters/chapter05_methodology.tex — Chapitre V : Méthodologie expérimentale et entraînement
+\chapter{Méthodologie expérimentale et entraînement}
+\label{ch:methodology}
+
+Ce chapitre décrit l'architecture du pipeline d'apprentissage automatique, la hiérarchie des cinq protocoles expérimentaux (\textbf{A}, \textbf{B}, \textbf{B'}, \textbf{C}, \textbf{D}), les transformations encapsulées dans le \texttt{ColumnTransformer}, le protocole d'optimisation sans fuite et les conditions de reproductibilité.
+
+\section{Hiérarchie des cinq protocoles expérimentaux}
+\label{sec:exp_hierarchy}
+Afin de dissocier la contribution des signaux lexicaux disponibles \emph{a priori} de celle des variables DOM post-téléchargement et des indices composites de PhiUSIIL, cinq protocoles progressifs sont définis dans \texttt{src/config.py} (Tableau~\ref{tab:exp_overview}).
+
+\begin{table}[htbp]
+\centering
+\caption{Définition, nombre de variables et disponibilité en production des cinq protocoles.}
+\label{tab:exp_overview}
+\small
+\begin{tabularx}{\textwidth}{@{}clrcX@{}}
+\toprule
+\textbf{Exp.} & \textbf{Source des données} & \textbf{Variables} & \textbf{Hors-ligne} & \textbf{Objectif scientifique} \\
+\midrule
+\textbf{A} & CSV brut PhiUSIIL & \num{50} num. + TLD & Non & Plafond de référence incluant variables DOM et \num{6} variables dérivées \\
+\textbf{B} & CSV brut PhiUSIIL & \num{44} num. + TLD & Non & Mesurer l'effet de l'exclusion des \num{6} \texttt{DERIVED\_FEATURES} \\
+\textbf{B'} & CSV brut PhiUSIIL & \num{38} num. (sans TLD) & Non & Exclure aussi les \num{6} colonnes \texttt{URL\_ONLY} non reproductibles \\
+\textbf{C} & \texttt{url\_features\_all.csv} & \num{18} \texttt{URL\_ONLY} & \textbf{Oui} & Modèle opérationnel passif sur l'URL complète recalculée \\
+\textbf{D} & \texttt{host\_features\_all.csv} & \num{10} \texttt{HOST\_ONLY} & \textbf{Oui} & Classification sur le seul nom d'hôte normalisé (sans biais \texttt{https://www.}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les expériences~\textbf{A}, \textbf{B} et~\textbf{B'} nécessitent le téléchargement complet de la page HTML (\num{26} \texttt{PAGE\_FEATURES}) et ne peuvent donc pas être déployées pour un filtrage passif sans requête réseau. Seules les expériences~\textbf{C} et~\textbf{D} fonctionnent de façon autonome hors-ligne en production.
+
+\section{Architecture du pipeline ML et prétraitement sans fuite}
+\label{sec:pipeline_arch}
+Pour empêcher toute fuite statistique pendant l'évaluation, l'ensemble du prétraitement est encapsulé dans un objet \texttt{sklearn.pipeline.Pipeline} (\texttt{src/preprocessing.py}) ajusté exclusivement sur les plis d'entraînement :
+\begin{itemize}
+  \item \textbf{Branche numérique :} imputation médiane (\texttt{SimpleImputer(strategy="median")}) suivie d'une standardisation (\texttt{StandardScaler()}) pour les modèles sensibles à l'échelle (\texttt{LogisticRegression}, \texttt{KNN}, \texttt{LinearSVC}, \texttt{SVC\_RBF}), ou passée directement aux modèles à base d'arbres.
+  \item \textbf{Branche catégorielle TLD (uniquement si \texttt{use\_tld=True}, soit A et B) :} regroupement dynamique des extensions hors Top~20 vers l'étiquette \texttt{"autre"} via le transformateur personnalisé \texttt{TLDGrouper}, suivi d'un encodage \emph{One-Hot} (\texttt{handle\_unknown="ignore"}).
+\end{itemize}
+
+La Figure~\ref{fig:pipeline_tikz} synthétise le flux complet d'entraînement, de sélection et de calibration hors-pli.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.45cm and 0.65cm,
+  box/.style={draw=EMPBlue, fill=EMPCodeBg, rounded corners=3pt, minimum height=0.85cm, align=center, font=\footnotesize\sffamily, inner sep=5pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, EMPBlue}
+]
+  \node[box] (raw) {Corpus dédupliqué\\(\MetricDedupRows{} URL, \MetricUniqueHosts{} hôtes)};
+  \node[box, right=of raw] (split) {\texttt{GroupShuffleSplit}\\(\texttt{Host}, 80/20, seed=42)};
+  \node[box, above right=0.5cm and 0.7cm of split, fill=blue!6] (tr) {Train (\MetricTrainRows{} obs.)\\(\num{107798} lég. / \num{80694} phish.)};
+  \node[box, below right=0.5cm and 0.7cm of split, fill=teal!10] (te) {Test strictement gelé (\MetricTestRows{} obs.)\\(\num{27052} lég. / \num{19826} phish.)};
+
+  \node[box, right=of tr] (gs) {\texttt{GridSearchCV}\\(\texttt{GroupKFold} $K=5$, refit AP)};
+  \node[box, below=of gs] (oof) {Prédictions OOF\\Calibration + Seuils};
+  \node[box, right=of oof, fill=green!8] (eval) {Évaluation finale unique\\sur Test gelé};
+
+  \draw[arr] (raw) -- (split);
+  \draw[arr] (split) |- (tr);
+  \draw[arr] (split) |- (te);
+  \draw[arr] (tr) -- (gs);
+  \draw[arr] (gs) -- (oof);
+  \draw[arr] (oof) -- (eval);
+  \draw[arr] (te) -| (eval);
+\end{tikzpicture}%
+}
+\caption{Architecture du pipeline anti-fuite de PhishGuard : séparation par hôte, sélection par \texttt{GroupKFold} et calibration OOF.}
+\label{fig:pipeline_tikz}
+\end{figure}
+
+\section{Optimisation par \texttt{GridSearchCV} et hyperparamètres retenus}
+\label{sec:gridsearch}
+Sur l'ensemble d'entraînement ($\MetricTrainRows$ observations), la validation croisée groupée \texttt{GroupKFold(n\_splits=5)} évalue chaque combinaison d'hyperparamètres selon la métrique \texttt{average\_precision} (\texttt{REFIT\_METRIC}). Le jeu de test ($\MetricTestRows$ observations) n'intervient à aucun moment ni dans la recherche d'hyperparamètres, ni dans l'ajustement des calibrateurs, ni dans la sélection des seuils de décision.
+
+Les grilles explorées (\texttt{src/config.py} et \texttt{src/ml\_benchmark.py}) ainsi que les hyperparamètres optimaux retenus pour les modèles champions des protocoles~\textbf{C} et~\textbf{D} sont détaillés à l'Annexe~\ref{app:hyperparameters}. En particulier, sur l'expérience~\textbf{C} :
+\begin{itemize}
+  \item \texttt{RandomForest} : \texttt{n\_estimators=200}, \texttt{max\_depth=20}, \texttt{criterion="gini"} ($\text{AP}_{\text{CV}} = 0{,}998057$) ;
+  \item \texttt{HistGradientBoosting} : \texttt{max\_iter=150}, \texttt{max\_depth=12}, \texttt{learning\_rate=0.1} ($\text{AP}_{\text{CV}} = 0{,}998378$) ;
+  \item \texttt{ExtraTrees} : \texttt{n\_estimators=200}, \texttt{max\_depth=20} ($\text{AP}_{\text{CV}} = 0{,}997594$).
+\end{itemize}
+
+\section{Environnement logiciel, matériel et reproductibilité}
+\label{sec:env_repro}
+Les métadonnées archivées (\texttt{models/model\_metadata\_*.json}) enregistrent l'environnement logiciel exact utilisé lors du gel des modèles : \textbf{Python~\MetricPythonVer}, \textbf{scikit-learn~\MetricSklearnVer}, \textbf{scipy~1.17.0} et \textbf{numpy~2.4.0}, avec une graine aléatoire globale fixée à \texttt{RANDOM\_STATE = 42}. Les spécifications matérielles exactes de la machine d'exécution initiale (modèle de processeur et capacité RAM) n'étant pas journalisées dans les fichiers JSON de métadonnées, elles ne sont pas extrapolées ici ; les mesures de latence et de temps d'entraînement rapportées au chapitre suivant reflètent l'exécution locale sur l'environnement Windows x64 du projet. Tous les modèles gelés (\texttt{models/*.joblib}) sont préservés sans modification et vérifiés par empreinte SHA-256 (\texttt{phase5c\_artifact\_hashes.csv}).
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+La méthodologie mise en œuvre atténue fortement le risque de fuite d'information entre entraînement et test grâce à la séparation par hôte (\texttt{GroupShuffleSplit}/\texttt{GroupKFold}) et à l'encapsulation du prétraitement dans \texttt{Pipeline}, tout en soumettant l'éventuel chevauchement entre sous-domaines (\emph{eTLD+1}) à l'audit PSL du chapitre suivant. Ce dernier présente les résultats quantitatifs complets obtenus sur l'ensemble des modèles, suivis de l'analyse critique de calibration, de robustesse et d'explicabilité.

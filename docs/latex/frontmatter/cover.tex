@@ -1,0 +1,43 @@
+% frontmatter/cover.tex — Page de garde académique institutionnelle
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+
+{\bfseries\large \MakeUppercase{\InstitutionCountry}\par}
+\vspace{0.2cm}
+{\bfseries\normalsize \MakeUppercase{\InstitutionMinistry}\par}
+\vspace{0.2cm}
+{\bfseries\large \color{EMPBlue} \MakeUppercase{\InstitutionSchool}\par}
+\vspace{0.4cm}
+
+\IfFileExists{figures/logo_emp.jpg}{%
+  \includegraphics[width=3.0cm]{figures/logo_emp.jpg}\par
+}{%
+  \vspace{1.5cm}
+}
+
+\vspace{0.4cm}
+{\large \InstitutionDept\par}
+{\normalsize \InstitutionSpec\par}
+{\normalsize \CourseModule\par}
+
+\vspace{0.8cm}
+\noindent\color{EMPBlue}\rule{\textwidth}{1.5pt}\color{black}
+\vspace{0.5cm}
+
+{\small\bfseries\color{EMPGray} MÉMOIRE DE PROJET ACADÉMIQUE --- \ProjectCode{} (\AppName)\par}
+\vspace{0.4cm}
+{\LARGE\bfseries\color{EMPBlue} \ReportTitle\par}
+
+\vspace{0.5cm}
+\noindent\color{EMPBlue}\rule{\textwidth}{1.5pt}\color{black}
+
+\vspace{1.2cm}
+\begin{flushleft}
+\hspace{1.5cm}\textbf{Équipe de réalisation (codes étudiants) :}\\[0.25cm]
+\hspace{2.2cm}\TeamMembers
+\end{flushleft}
+
+\vfill
+{\large\bfseries Année universitaire : \AcademicYear\par}
+\end{titlepage}

@@ -1,0 +1,27 @@
+% appendices/reproducibility.tex — Annexe E : Reproductibilité, dépendances et empreintes SHA-256
+\chapter{Reproductibilité, dépendances et traçabilité des artefacts}
+\label{app:reproducibility}
+
+\section{Commandes de reproduction de bout en bout}
+\begin{lstlisting}[language=bash,caption={Séquence complète d'installation, préparation, entraînement et validation.}]
+# 1. Environnement virtuel et dependances
+python -m venv venv
+pip install -r requirements.txt
+
+# 2. Preparation deterministe des descripteurs (apres placement du CSV brut)
+python scripts/prepare_dataset.py
+
+# 3. Entrainement et benchmark etendu
+python -m src.train --experiment C
+python -m src.train --experiment D
+python -m src.ml_benchmark
+python -m src.robustness
+
+# 4. Suite de tests et application Web
+python -m pytest -q
+python webapp/webapp/app.py
+\end{lstlisting}
+
+\section{Empreintes SHA-256 des artefacts gelés}
+{\renewcommand{\arraystretch}{0.92}
+\input{tables/generated/tab_artifact_hashes}}

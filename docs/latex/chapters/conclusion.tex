@@ -1,0 +1,22 @@
+% chapters/conclusion.tex — Conclusion générale
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{Conclusion générale}
+
+\section*{Réponse à la question de recherche et principaux résultats}
+Ce travail visait à déterminer dans quelle mesure un classifieur tabulaire supervisé, entraîné sur des descripteurs lexicaux hors-ligne sous découpage disjoint par hôte, permet de détecter le phishing tout en demeurant calibré, explicable et lucide face aux biais du corpus \textbf{PhiUSIIL}.
+
+Les résultats expérimentaux apportent une réponse nuancée et solidement étayée :
+\begin{enumerate}
+  \item \textbf{Démystification des scores à \SI{100}{\percent} :} les performances quasi parfaites des protocoles~\textbf{A} et~\textbf{B} ($\text{AP} = 1{,}0000$) reposent sur des variables DOM post-téléchargement (\texttt{LineOfCode}, \texttt{NoOfImage}) et dérivées (\texttt{URLSimilarityIndex}), inexploitables en filtrage passif hors-ligne.
+  \item \textbf{Efficacité sur le protocole opérationnel C :} sur les \num{18} descripteurs lexicaux recalculés de façon déterministe, \texttt{HistGradientBoosting} atteint une AP de \MetricHGBCPrAuc{} et un score $F_1$ de \MetricHGBCFOne{} (\MetricHGBCFP{} FP, \MetricHGBCFN{} FN), avec une latence de \MetricHGBCLatencyMs{}\,\si{ms}, une taille disque de \MetricHGBCSizeMB{}\,Mo et une calibration isotonique OOF ramenant l'ECE à \MetricHGBCEceIso{}.
+  \item \textbf{Mise en évidence des vulnérabilités structurelles :} l'analyse du sous-groupe $G_2$ (\texttt{https://www.}) révèle une baisse de l'AP à \MetricGTwoHGBPrAuc{}, tandis que les perturbations syntaxiques déclenchent \MetricSlashFlipHGB\,\si{\percent} de basculements sur le slash final, traduisant le biais de collecte de PhiUSIIL (absence de chemins et présence systématique de \texttt{https://www.} dans les URL légitimes).
+\end{enumerate}
+
+\section*{Apports méthodologiques, techniques et limites de validité}
+Sur le plan méthodologique, le projet illustre l'importance d'un audit critique préalable (mise au jour du décalage $-1$ sur \texttt{URLLength}), de l'étanchéité par groupe (\texttt{GroupShuffleSplit} par \texttt{Host} complété par \emph{eTLD+1} PSL) et de l'alignement strict des attributions TreeSHAP. Sur le plan technique, l'application Flask \AppName{} intègre l'ensemble de la chaîne analytique, de l'EDA jusqu'à l'inférence explicable, validée par \num{423} tests réussis.
+
+En matière de \textbf{validité interne}, la disjonction des hôtes entre entraînement et test ainsi que le gel du jeu de test renforcent la fiabilité des comparaisons sur le split étudié, bien qu'un chevauchement résiduel au niveau \emph{eTLD+1} (environ \num{1560} domaines enregistrables sous split \texttt{Host}) et des biais structurels de collecte subsistent. En revanche, la \textbf{validité externe} demeure contrainte par trois limites : (i) l'entraînement sur un unique corpus statique présentant un biais marqué de préfixe et de structure ; (ii) l'absence de contexte réseau/temporel (âge du domaine, certificat TLS) ; (iii) l'absence d'évaluation sur un corpus externe indépendant.
+
+\section*{Perspectives de recherche}
+Trois axes prolongent ce travail : (i) l'entraînement et l'évaluation \textbf{multi-corpus} (Tranco, PhishTank, OpenPhish) incluant des URL légitimes avec chemins profonds et sans \texttt{www.} ; (ii) la \textbf{détection de dérive} (\emph{Concept Drift}) par suivi de l'indice PSI en production ; (iii) un \textbf{enrichissement asynchrone à deux étages} réservant les requêtes DNS/RDAP à la zone d'incertitude ($0{,}20 < \hat{p} < 0{,}80$).

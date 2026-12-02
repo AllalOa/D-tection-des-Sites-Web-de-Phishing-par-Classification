@@ -1,0 +1,120 @@
+% chapters/chapter01_context.tex — Chapitre I : Contexte, phishing et état de l'art
+\chapter{Contexte, phishing et état de l'art}
+\label{ch:context}
+
+Ce chapitre introduit la problématique du phishing dans le paysage de la cybersécurité défensive, formalise l'anatomie syntaxique d'une URL selon le standard RFC~3986, compare les familles de méthodes de détection et positionne scientifiquement le projet \AppName{} vis-à-vis des travaux de référence.
+
+\section{Définition du phishing et ingénierie sociale}
+Le \emph{phishing} (ou hameçonnage) désigne une technique d'attaque combinant ingénierie sociale et usurpation d'identité numérique afin d'inciter une victime à divulguer des informations sensibles (mots de passe, numéros de cartes bancaires, clés API) ou à exécuter une action malveillante~\cite{apwg2024trends}. Contrairement aux attaques exploitant uniquement des vulnérabilités logicielles, le phishing cible prioritairement le facteur humain en reproduisant l'apparence d'entités de confiance (banques, services publics, plateformes de messagerie).
+
+Sur le plan technique, les campagnes s'appuient sur plusieurs vecteurs lexicaux et structurels :
+\begin{itemize}
+  \item \textbf{Typosquattage et \emph{combosquatting} :} enregistrement de noms de domaine proches d'une marque légitime par substitution de caractères, ajout de tirets ou concaténation de mots-clés rassurants (par exemple, l'URL fictive non active \texttt{http://secure-login-example-bank.invalid/auth}).
+  \item \textbf{Multiplication des sous-domaines :} placement du nom de l'entité usurpée dans un sous-domaine alors que le domaine enregistrable appartient à l'attaquant (par exemple \texttt{https://portal.example.attacker-domain.invalid/verify}).
+  \item \textbf{Obfuscation et encodage :} utilisation d'adresses IP brutes dans la composante hôte, d'encodage hexadécimal \texttt{\%xx} dans les chemins ou de paramètres de redirection complexes (\texttt{?next=}, \texttt{\&token=}).
+\end{itemize}
+
+\section{Anatomie d'une URL et domaine enregistrable}
+Conformément à la spécification IETF RFC~3986~\cite{rfc3986}, une URL (\emph{Uniform Resource Locator}) obéit à une grammaire hiérarchique stricte :
+\begin{equation}
+  \text{URL} = \underbrace{\text{scheme}}_{\text{protocole}} \texttt{://} \underbrace{\text{authority}}_{\text{hôte } [:\text{port}]} \underbrace{\text{path}}_{\text{chemin}} \bigl[\texttt{?}\,\text{query}\bigr] \bigl[\texttt{\#}\,\text{fragment}\bigr].
+\end{equation}
+
+La Figure~\ref{fig:url_anatomy} illustre cette décomposition sur une URL fictive non active et met en évidence la distinction essentielle entre \emph{URL complète}, \emph{hôte}, \emph{sous-domaine}, \emph{domaine enregistrable} (\emph{eTLD+1}) et \emph{TLD}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.2cm,
+  box/.style={draw=EMPBlue, fill=EMPCodeBg, rounded corners=2pt, inner sep=4pt, font=\ttfamily\small},
+  lbl/.style={font=\scriptsize\sffamily\color{EMPGray}, align=center}
+]
+  \node[box] (sch) {https};
+  \node[right=0pt of sch, font=\ttfamily\small] (sep1) {://};
+  \node[box, right=0pt of sep1] (sub) {auth.portal};
+  \node[right=2pt of sub, font=\ttfamily\small] (dot1) {.};
+  \node[box, right=2pt of dot1, fill=blue!8] (dom) {example};
+  \node[right=4pt of dom, font=\ttfamily\small] (dot2) {.};
+  \node[box, right=4pt of dot2, fill=blue!8] (tld) {co.uk};
+  \node[box, right=2pt of tld] (pth) {/login/session};
+  \node[box, right=4pt of pth] (qry) {?id=42};
+  \node[box, right=6pt of qry] (frg) {\#top};
+
+  \node[lbl, above=0.45cm of sch] {Schéma};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(sch.north)+(0,0.4)$) -- (sch.north);
+
+  \node[lbl, above=0.45cm of sub] {Sous-domaine};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(sub.north)+(0,0.4)$) -- (sub.north);
+
+  \node[lbl, above=0.45cm of dom] {Domaine};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(dom.north)+(0,0.4)$) -- (dom.north);
+
+  \node[lbl, above=0.45cm of tld] {eTLD (PSL)};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(tld.north)+(0,0.4)$) -- (tld.north);
+
+  \node[lbl, above=0.45cm of pth] {Chemin};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(pth.north)+(0,0.4)$) -- (pth.north);
+
+  \node[lbl, above=0.45cm of qry] {Requête};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(qry.north)+(0,0.4)$) -- (qry.north);
+
+  \node[lbl, above=0.45cm of frg] {Fragment};
+  \draw[-{Stealth[length=2mm]}, EMPGray] ($(frg.north)+(0,0.4)$) -- (frg.north);
+
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick, EMPBlue]
+    (sub.south west) -- (tld.south east) node[midway, below=6pt, font=\footnotesize\bfseries\color{EMPBlue}] {Hôte complet (\texttt{Host})};
+
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick, teal]
+    ($(dom.south west)+(0,-0.65)$) -- ($(tld.south east)+(0,-0.65)$)
+    node[midway, below=6pt, font=\footnotesize\bfseries\color{teal}] {Domaine enregistrable (\emph{eTLD+1})};
+\end{tikzpicture}%
+}
+\caption{Anatomie syntaxique d'une URL fictive non active selon la norme RFC~3986 et la \emph{Public Suffix List} (PSL).}
+\label{fig:url_anatomy}
+\end{figure}
+
+La distinction entre \emph{TLD} syntaxique (le dernier segment après le point, ici \texttt{.uk}) et \emph{suffixe public effectif} (\emph{eTLD}, ici \texttt{.co.uk}) repose sur la \emph{Public Suffix List} (PSL). Un domaine enregistrable (\emph{eTLD+1}, ici \texttt{example.co.uk}) représente l'unité administrative réellement contrôlée par un registrant. Regrouper les URL uniquement par \texttt{Host} empêche le partage d'un même sous-domaine entre entraînement et test, tandis que le regroupement par \emph{eTLD+1} évite en plus la fuite entre sous-domaines distincts d'un même domaine parent (traité au Chapitre~\ref{ch:results}), sans pour autant éliminer d'éventuelles similitudes inter-domaines issues d'une même campagne.
+
+\section{Méthodes traditionnelles et apprentissage automatique}
+Les approches de détection du phishing se répartissent historiquement en trois grandes familles~\cite{sahoo2017malicious} :
+
+\begin{enumerate}
+  \item \textbf{Listes de blocage (\emph{Blocklists}) et listes blanches :} des bases collaboratives (PhishTank, OpenPhish, Google Safe Browsing) offrent une précision très élevée sur les URL déjà signalées, mais souffrent d'un retard incompressible face aux domaines nouvellement créés (\emph{zero-hour}).
+  \item \textbf{Approches heuristiques expertes :} fondées sur des règles manuelles (présence d'une adresse IP, longueur supérieure à un seuil, mots-clés bancaires)~\cite{mohammad2014intelligent}, elles sont interprétables et rapides mais peinent à modéliser les interactions non linéaires entre descripteurs et génèrent des faux positifs lorsque les seuils sont figés.
+  \item \textbf{Classification supervisée par Machine Learning :} trois types de descripteurs peuvent être exploités~\cite{ma2009beyond,sahingoz2019machine} :
+  \begin{itemize}
+    \item \emph{Descripteurs lexicaux d'URL :} longueurs, comptages et ratios de caractères, structure des sous-domaines, indicateur HTTPS. Calculables hors-ligne en moins d'une milliseconde sans requête réseau.
+    \item \emph{Descripteurs de contenu HTML/DOM :} nombre de lignes de code, images, formulaires de mot de passe, liens externes. Fortement discriminants, mais coûteux et risqués car ils nécessitent de télécharger la page cible (exposition au \emph{cloaking} et aux charges utiles malveillantes).
+    \item \emph{Descripteurs d'infrastructure (DNS, WHOIS, TLS) :} âge du domaine, enregistrements DNS, autorité de certification. Utiles mais dépendants de services tiers et sujets à une latence réseau variable.
+  \end{itemize}
+\end{enumerate}
+
+\section{Travaux scientifiques connexes et positionnement de PhishGuard}
+Le corpus \textbf{PhiUSIIL}, introduit par Prasad et Chandra~\cite{prasad2024phiusiil,uci2024phiusiil}, rassemble \num{235795} URL accompagnées de \num{50} descripteurs numériques lexicaux, DOM et dérivés (complétés de \num{5} colonnes textuelles d'identification et de la cible \texttt{label}, soit \num{56} colonnes au total, dont \texttt{URLSimilarityIndex}). Bien que les modèles entraînés sur l'ensemble de ces variables atteignent des scores proches de \SI{100}{\percent}, l'exploitation directe des variables DOM ou dérivées suppose le téléchargement préalable de la page Web et dépend d'un indice propriétaire de similarité.
+
+Les travaux de Ma et al.~\cite{ma2009beyond} et Sahingoz et al.~\cite{sahingoz2019machine} ont démontré la viabilité de la classification purement lexicale, tandis que Lundberg et al.~\cite{lundberg2020local} et Platt~\cite{platt1999probabilistic} ont posé les bases de l'explicabilité exacte pour les arbres (TreeSHAP) et de la calibration probabiliste. Le Tableau~\ref{tab:sota_positioning} synthétise le positionnement de \AppName{} face à ces approches.
+
+\begin{table}[htbp]
+\centering
+\caption{Positionnement scientifique de PhishGuard (\ProjectCode) par rapport aux travaux de référence.}
+\label{tab:sota_positioning}
+\small
+\begin{tabularx}{\textwidth}{@{}lXXl@{}}
+\toprule
+\textbf{Approche / Étude} & \textbf{Descripteurs} & \textbf{Forces principales} & \textbf{Limites} \\
+\midrule
+Prasad \& Chandra (2024)~\cite{prasad2024phiusiil} & URL + HTML/DOM + dérivés (\num{50} vars) & Corpus massif (\num{235795} URL), séparation quasi parfaite & Nécessite le crawl HTML ; biais \texttt{https://www.} \\
+Sahingoz et al. (2019)~\cite{sahingoz2019machine} & Descripteurs lexicaux URL + NLP & Inférence rapide indépendante du réseau & Sensibilité à la dérive syntaxique \\
+PhishGuard Exp. A / B / B' & \num{50}, \num{44} ou \num{38} vars (avec HTML) & Référence de plafond sur PhiUSIIL ($\text{AP} \ge 0{,}9999$) & Non déployable hors-ligne \\
+\textbf{PhishGuard Exp. C \& D} & \textbf{\num{18} \texttt{URL\_ONLY} / \num{10} \texttt{HOST\_ONLY}} & \textbf{0 requête réseau}, calibration OOF, TreeSHAP exact & Chute sur sous-groupe $G_2$ (\text{AP} = \MetricGTwoHGBPrAuc) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Justification de l'analyse passive hors-ligne}
+Le choix d'une analyse passive strictement hors-ligne (Expériences \textbf{C} et \textbf{D}) répond à trois impératifs de cybersécurité défensive : (i) éliminer le risque de \emph{Server-Side Request Forgery} (SSRF) ou d'exécution d'une charge utile lié au téléchargement actif d'une URL suspecte ; (ii) offrir une latence compatible avec un filtrage en temps réel ($\approx \MetricHGBCLatencyMs$\,ms avec \texttt{HistGradientBoosting}) ; (iii) permettre un audit reproductible sans dépendance à l'état éphémère de serveurs distants.
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+L'état de l'art montre que si les descripteurs hybrides URL+DOM obtiennent des performances élevées en laboratoire, seule l'analyse lexicale hors-ligne offre un compromis réaliste entre sécurité opérationnelle et latence. Le chapitre suivant formalise le cadre mathématique et algorithmique qui sous-tend l'évaluation de ces modèles dans \AppName.

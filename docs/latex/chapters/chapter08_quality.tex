@@ -1,0 +1,67 @@
+% chapters/chapter08_quality.tex — Chapitre VIII : Qualité logicielle, Git et reproductibilité
+\chapter{Qualité logicielle, Git et reproductibilité}
+\label{ch:quality}
+
+Ce chapitre documente l'organisation du dépôt, la suite de tests automatisés, l'intégration continue via GitHub Actions, le contrôle d'intégrité des modèles gelés, les procédures de reproductibilité et la traçabilité des contributions.
+
+\section{Organisation du dépôt et suite de tests (\texttt{pytest})}
+\label{sec:qual_tests}
+Le dépôt sépare clairement le code source (\texttt{src/}), les scripts CLI (\texttt{scripts/}), l'application Web (\texttt{webapp/}), les artefacts modèles (\texttt{models/}), les tables/figures générées (\texttt{reports/}), la documentation (\texttt{docs/}) et les tests (\texttt{tests/} et \texttt{webapp/tests/}).
+
+L'architecture de tests couvre six axes complémentaires :
+\begin{itemize}
+  \item \textbf{Tests unitaires de caractéristiques :} \texttt{test\_config.py}, \texttt{test\_url\_features.py}, \texttt{test\_host\_features.py} et \texttt{test\_build\_features.py}.
+  \item \textbf{Tests de séparation par groupe :} \texttt{test\_split.py}, \texttt{test\_data\_leakage.py} et \texttt{test\_preprocessing.py} (vérification de $\text{Hosts}_{\text{train}} \cap \text{Hosts}_{\text{test}} = \emptyset$ et de l'ajustement du \texttt{ColumnTransformer} sur l'entraînement seul).
+  \item \textbf{Tests d'explicabilité TreeSHAP :} \texttt{test\_explain.py} (additivité $< 10^{-6}$ pour RF et HGB, gestion des \texttt{NaN}, temps d'exécution).
+  \item \textbf{Tests de robustesse et d'inférence :} \texttt{test\_predict.py}, \texttt{test\_robustness.py}, \texttt{test\_reproducibility.py}.
+  \item \textbf{Tests d'intégration Web :} \texttt{webapp/tests/test\_webapp.py} (routes HTML, contrats JSON, validation d'entrées, traitement CSV par lot).
+  \item \textbf{Tests de cohérence du dépôt :} \texttt{test\_repository\_consistency.py}, \texttt{test\_phase5c.py}, \texttt{test\_phase6a.py}, \texttt{test\_phase6c.py}, \texttt{test\_phase7a.py}.
+\end{itemize}
+
+Lors de l'exécution de vérification réalisée le 2 décembre 2026 sur la branche de travail, la commande \texttt{python -m pytest -q} a produit le bilan suivant : \textbf{\num{423} tests réussis et \num{5} tests ignorés} (dépendants de fichiers optionnels non distribués), en \SI{124,80}{s}.
+
+\section{Intégration continue, intégrité SHA-256 et compatibilité}
+\label{sec:qual_ci}
+Le workflow GitHub Actions (\texttt{.github/workflows/ci.yml}) exécute automatiquement à chaque \texttt{push} et \texttt{pull\_request} sous \texttt{ubuntu-latest} (Python~3.12) la compilation syntaxique (\texttt{python -m compileall -q src scripts webapp}) et la suite complète de tests sans dataset brut (\texttt{python -m pytest -q}).
+
+Par ailleurs, la compatibilité croisée Windows/Linux a nécessité un correctif ciblé de fin de ligne (commit \texttt{f1e24f9}) préservant les fins de ligne CRLF sur les fichiers JSON de métadonnées gelés afin que les empreintes SHA-256 archivées dans \texttt{reports/tables/phase5c\_artifact\_hashes.csv} (Annexe~\ref{app:reproducibility}) demeurent strictement identiques sur les deux systèmes d'exploitation.
+
+\section{Guide de reproductibilité}
+\label{sec:qual_repro}
+La reproduction complète de l'environnement et des résultats s'effectue selon la séquence suivante (détaillée à l'Annexe~\ref{app:reproducibility}) :
+\begin{enumerate}
+  \item Créer et activer un environnement virtuel Python, puis installer \texttt{requirements.txt}.
+  \item Placer le fichier \texttt{PhiUSIIL\_Phishing\_URL\_Dataset.csv} (UCI ID~967) dans \texttt{data/raw/}.
+  \item Exécuter \texttt{python scripts/prepare\_dataset.py} pour recalculer \texttt{url\_features\_all.csv} et \texttt{host\_features\_all.csv}.
+  \item Lancer successivement les entraînements \texttt{python -m src.train --experiment C} (ou \texttt{D}), puis \texttt{python -m src.ml\_benchmark} et \texttt{python -m src.robustness}.
+  \item Démarrer l'interface Web par \texttt{python webapp/webapp/app.py}.
+\end{enumerate}
+
+\section{Traçabilité des contributions et transparence sur l'usage de l'IA}
+\label{sec:qual_contrib}
+Conformément aux règles d'anonymat académique, le Tableau~\ref{tab:contributions} synthétise les périmètres de travail réalisés par les membres identifiés par leurs codes étudiants. L'historique Git constitue un outil précieux de traçabilité technique, mais ne reflète pas à lui seul l'ensemble du travail intellectuel, de conception, d'analyse et de validation fourni par chaque étudiant.
+
+\begin{table}[htbp]
+\centering
+\caption{Synthèse des contributions par code étudiant (anonymat académique strict).}
+\label{tab:contributions}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Code} & \textbf{Rôle} & \textbf{Périmètre principal de contributions} \\
+\midrule
+\textbf{IASD01} & Leader & Architecture initiale du dépôt, cadrage CRISP-DM, coordination, pipeline anti-fuite, tests statistiques et consolidation \\
+\textbf{IASD15} & XAI \& EDA & Exploration initiale du corpus PhiUSIIL, conception et intégration du module TreeSHAP (\texttt{src/explain.py}, \texttt{/api/explain}) \\
+\textbf{SIAD14} & ML, Web \& Audit & Extension benchmark \texttt{GridSearchCV}, calibration OOF, études de robustesse/ablation, refonte de l'application Web et consolidation documentaire \\
+\textbf{SIAD19} & Inférence \& Tests & Moteur d'inférence unitaire, analyseur URL/PSL (\texttt{src/research/}), suites de tests unitaires et audit de reproductibilité \\
+\textbf{SIAD20} & Documentation & Documentation de prise en main, guides d'installation et validation croisée de l'environnement \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Transparence sur l'utilisation d'assistants d'Intelligence Artificielle.}
+Des assistants d'IA générative ont été utilisés exclusivement comme outils d'aide à l'ingénierie logicielle, à la structuration de tests unitaires et à la composition rédactionnelle LaTeX. Aucun modèle de langage (LLM) ni réseau de neurones profond n'est intégré dans le classifieur de détection de phishing. Toutes les valeurs numériques, tables, figures, matrices de confusion et sorties SHAP présentées dans ce mémoire proviennent exclusivement de l'exécution réelle du code du dépôt sur le corpus PhiUSIIL.
+
+\needspace{5\baselineskip}
+\section*{Conclusion du chapitre}
+Le dispositif d'assurance qualité (\num{423} tests, intégration continue, empreintes SHA-256 et séparation par hôte) favorise la reproductibilité déterministe du pipeline \AppName{}, sous réserve de disponibilité locale du corpus PhiUSIIL brut et d'un environnement logiciel compatible. La conclusion générale dresse le bilan scientifique du projet et ses perspectives.

@@ -1,0 +1,58 @@
+% main.tex — Document maître du mémoire académique PhishGuard (PROJ-IASD01)
+\documentclass[11pt,a4paper,oneside]{report}
+
+\input{preamble}
+\input{metadata}
+\input{metrics}
+
+\begin{document}
+
+% ── Préliminaires (pagination romaine) ─────────────────────────────────────
+\pagenumbering{roman}
+\input{frontmatter/cover}
+\clearpage
+\input{frontmatter/acknowledgements}
+\clearpage
+\input{frontmatter/resume}
+\clearpage
+\input{frontmatter/abstract}
+\clearpage
+
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+\input{frontmatter/acronyms}
+\clearpage
+
+% ── Corps du mémoire (pagination arabe) ────────────────────────────────────
+\pagenumbering{arabic}
+\input{chapters/introduction}
+\input{chapters/chapter01_context}
+\input{chapters/chapter02_theory}
+\input{chapters/chapter03_dataset}
+\input{chapters/chapter04_statistics}
+\input{chapters/chapter05_methodology}
+\input{chapters/chapter06_results}
+\input{chapters/chapter07_application}
+\input{chapters/chapter08_quality}
+\input{chapters/conclusion}
+
+% ── Bibliographie ──────────────────────────────────────────────────────────
+\clearpage
+\addcontentsline{toc}{chapter}{Bibliographie}
+\printbibliography[title={Bibliographie}]
+
+% ── Annexes ────────────────────────────────────────────────────────────────
+\appendix
+\renewcommand{\appendixname}{Annexe}
+\renewcommand{\thechapter}{\Alph{chapter}}
+\input{appendices/dataset_dictionary}
+\input{appendices/hyperparameters}
+\input{appendices/statistical_results}
+\input{appendices/api_contracts}
+\input{appendices/reproducibility}
+
+\end{document}

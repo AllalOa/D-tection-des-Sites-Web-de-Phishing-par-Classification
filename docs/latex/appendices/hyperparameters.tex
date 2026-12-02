@@ -1,0 +1,24 @@
+% appendices/hyperparameters.tex — Annexe B : Grilles d'hyperparamètres et modèles optimaux
+\chapter{Grilles d'hyperparamètres et configurations optimales}
+\label{app:hyperparameters}
+
+Les grilles d'hyperparamètres explorées par \texttt{GridSearchCV} (\texttt{GroupKFold} $K=5$, métrique de sélection \texttt{average\_precision}) dans \texttt{src/config.py} et \texttt{src/ml\_benchmark.py} sont synthétisées au Tableau~\ref{tab:param_grids}.
+
+\begin{table}[htbp]
+\centering
+\caption{Grilles d'hyperparamètres et paramètres optimaux retenus sur les protocoles C et D.}
+\label{tab:param_grids}
+\small
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Algorithme} & \textbf{Grille explorée} & \textbf{Paramètres optimaux (C / D)} \\
+\midrule
+\texttt{LogisticRegression} & $C \in \{0{,}1;\; 1{,}0;\; 10{,}0\}$ & Selon pli \texttt{GroupKFold} \\
+\texttt{DecisionTree} & \texttt{max\_depth} $\in \{5, 10, 20, \text{None}\}$ & Critère Gini \\
+\texttt{KNN} & \texttt{n\_neighbors} $\in \{5, 15\}$ (sous-échant. \num{40000}) & Distance euclidienne \\
+\texttt{RandomForest} & \texttt{n\_estimators} $\in \{100, 200\}$, \texttt{max\_depth} $\in \{\text{None}, 20\}$ & \texttt{n\_estimators=200}, \texttt{max\_depth=20} (C \& D) \\
+\texttt{ExtraTrees} & \texttt{n\_estimators} $\in \{100, 200\}$, \texttt{max\_depth} $\in \{15, 20\}$ & C : \texttt{200 / 20} ; D : \texttt{100 / 20} \\
+\texttt{HistGradientBoosting} & \texttt{max\_iter} $\in \{150, 300\}$, \texttt{max\_depth} $\in \{8, 12\}$, \texttt{lr} $\in \{0{,}05; 0{,}1\}$ & C : \texttt{150 / 12 / 0.1} ; D : \texttt{300 / 12 / 0.1} \\
+\bottomrule
+\end{tabularx}
+\end{table}
